@@ -17,8 +17,8 @@ object PhoneVolume {
         val am = ctx.getSystemService(AudioManager::class.java) ?: return
         val prefs = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         if (!prefs.contains(KEY)) prefs.edit().putInt(KEY, am.getStreamVolume(AudioManager.STREAM_MUSIC)).apply()
-        try { am.setStreamVolume(AudioManager.STREAM_MUSIC, 0, 0) } catch (e: Throwable) { LogBus.log("audio: mute failed: $e") }
-        LogBus.log("audio: phone media volume muted while playing in the car (saved ${prefs.getInt(KEY, -1)})")
+        try { am.setStreamVolume(AudioManager.STREAM_MUSIC, 0, 0) } catch (e: Throwable) { Unit }
+        Unit
     }
 
     /** Restore the saved level if we muted it (safe to call any time). */
@@ -29,6 +29,6 @@ object PhoneVolume {
         val am = ctx.getSystemService(AudioManager::class.java)
         if (am != null && v >= 0) try { am.setStreamVolume(AudioManager.STREAM_MUSIC, v, 0) } catch (_: Throwable) {}
         prefs.edit().remove(KEY).apply()
-        LogBus.log("audio: phone media volume restored to $v")
+        Unit
     }
 }

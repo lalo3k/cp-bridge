@@ -16,7 +16,7 @@ object CarPairing {
         val p = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         if (p.getString(KEY, null) != mac) {
             p.edit().putString(KEY, mac).apply()
-            LogBus.log("pairing: remembered the CarPlay car $mac")
+            Unit
         }
     }
 

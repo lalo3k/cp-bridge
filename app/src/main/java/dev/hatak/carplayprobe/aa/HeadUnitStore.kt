@@ -127,7 +127,7 @@ object HeadUnitStore {
             val key = keystore().getKey(SIGN_ALIAS, null) as? PrivateKey ?: return null
             HeadUnitIdentity(certs, key)
         } catch (e: Exception) {
-            dev.hatak.carplayprobe.LogBus.log("aa: the imported head-unit certificate/key is unusable ($e) — import it again"); null
+            null
         }
     }
 
@@ -176,8 +176,6 @@ object HeadUnitStore {
         // Conscrypt signs TLS via a raw RSA Cipher, not a Signature — confirm that path works too, so a
         // missing decrypt/raw-padding authorization fails here at import, not mid-handshake in the car.
         if (alg == "RSA") Cipher.getInstance("RSA/ECB/NoPadding").init(Cipher.DECRYPT_MODE, k)
-        dev.hatak.carplayprobe.LogBus.log("aa: head-unit key imported into the Keystore (${secureBacking(k)}); " +
-            "the Android Auto TLS handshake is signed in secure storage")
     }
 
     /** Where the Keystore put the key: StrongBox, the TEE, or (emulators / no secure HW) software. */

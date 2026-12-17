@@ -54,7 +54,6 @@ class WifiJoin(
                 runCatching { onUnavailable() }
             }
             override fun onLost(network: Network) { log("wifi: lost '$ssid' network"); runCatching { onLost() } }
-            // Live link state (signal, band, link speed) for the screen-lag diagnostics; no location needed.
             override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) {
                 (caps.transportInfo as? android.net.wifi.WifiInfo)?.let { CarWifiStats.info = it }
             }
@@ -76,7 +75,6 @@ class WifiJoin(
     }
 }
 
-/** The car Wi-Fi link as Android last reported it (WifiJoin's callback), for the screen-lag diagnostics. */
 object CarWifiStats {
     @Volatile var info: android.net.wifi.WifiInfo? = null
 }

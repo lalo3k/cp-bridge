@@ -231,84 +231,6 @@ internal fun AaCertCard(enabled: Boolean) {
 }
 
 /**
- * "Logs" card. A switch turns session logging on/off (persisted); when on, "Send logs by email" emails the
- * session file(s) to support (carplaybridge@proton.me), so a remote tester can hand us a diagnosable log in
- * one tap — no special build needed. Debug builds log unconditionally (switch shown on and locked).
- * Attachments ride the existing FileProvider (authority "<applicationId>.logs", see AndroidManifest); the
- * body carries the phone/version diagnostics.
- */
-@Composable
-internal fun LogsCard() {
-    val ctx = LocalContext.current
-    val scope = rememberCoroutineScope()
-    var note by remember { mutableStateOf<String?>(null) }
-    val forcedOn = BuildConfig.DEBUG
-    var logsOn by remember { mutableStateOf(LogBus.enabled) }
-
-    fun sendLogs() {
-        scope.launch {
-            val dir = ctx.getExternalFilesDir("logs")
-            // Newest two session logs (covers the case where the tester reopened the app after reproducing),
-            // plus the HID capture matching the newest session (lets the fake car replay the exact drive).
-            val sessions = dir?.listFiles { f -> f.name.startsWith("session-") }
-                ?.sortedByDescending { it.lastModified() }?.take(2).orEmpty()
-            val hid = sessions.firstOrNull()?.let { s ->
-                java.io.File(s.parentFile, "hid-" + s.name.removePrefix("session-").removeSuffix(".log") + ".txt")
-            }
-            val files = (sessions + listOfNotNull(hid)).filter { it.exists() && it.length() > 0 }
-
-            val subject = "CarPlay Bridge logs — ${android.os.Build.MODEL}"
-            val body = buildString {
-                append("Logs from CarPlay Bridge.\n\n")
-                append("What happened (what you tried, what the car showed):\n\n\n")
-                append("— diagnostics —\n")
-                append("App: ${BuildConfig.VERSION_NAME} (${BuildConfig.GIT_COMMIT})\n")
-                append("Phone: ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}, Android ${android.os.Build.VERSION.RELEASE}\n")
-            }
-
-            val uris = ArrayList<android.os.Parcelable>(files.map {
-                androidx.core.content.FileProvider.getUriForFile(ctx, "${ctx.packageName}.logs", it)
-            })
-            val intent = when {
-                uris.size > 1 -> Intent(Intent.ACTION_SEND_MULTIPLE)
-                    .putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
-                uris.size == 1 -> Intent(Intent.ACTION_SEND).putExtra(Intent.EXTRA_STREAM, uris[0])
-                else -> Intent(Intent.ACTION_SEND)  // no file yet: send the in-memory snapshot as the body
-            }
-            intent.setType(if (uris.isEmpty()) "text/plain" else "application/octet-stream")
-                .putExtra(Intent.EXTRA_EMAIL, arrayOf("carplaybridge@proton.me"))
-                .putExtra(Intent.EXTRA_SUBJECT, subject)
-                .putExtra(Intent.EXTRA_TEXT, if (uris.isEmpty()) body + "\n— log —\n" + LogBus.snapshot() else body)
-                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            runCatching { ctx.startActivity(Intent.createChooser(intent, "Send logs")) }
-                .onFailure { note = "No email app found. The logs are on the phone under Android/data/${ctx.packageName}/files/logs." }
-        }
-    }
-
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            CardHeader(R.drawable.ic_card_info, "Logs", "Diagnostics for support")
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically) {
-                Text("Save diagnostic logs", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-                Switch(checked = logsOn, enabled = !forcedOn, onCheckedChange = {
-                    LogBus.setEnabled(ctx, it); logsOn = LogBus.enabled
-                })
-            }
-            if (forcedOn) TipRow("Always on in this build.")
-            else TipRow("Off by default. Turn it on, reproduce the problem, then send the log below. Logs stay " +
-                "on your phone until you send them, and never leave it on their own.")
-            if (logsOn) {
-                ActionButton("Send logs by email", R.drawable.ic_card_open) { sendLogs() }
-                TipRow("Emails this session's log to support (carplaybridge@proton.me) so we can see exactly " +
-                    "where it fails.")
-            }
-            note?.let { TipRow(it) }
-        }
-    }
-}
-
-/**
  * The phone's Bluetooth address, which the car uses to recognise the phone. Shown as found, or typed by
  * the user ("Enter the address myself"). Phones that hide the address from apps (Honor) can't detect
  * anything, so there the field is editable from the start. The typed address is saved for next time.
@@ -472,10 +394,10 @@ internal fun HeadUnitCertCard(enabled: Boolean) {
                         .also { require(it.size <= 256 * 1024) { "the file is too large for a PEM file" } }
                         .toString(Charsets.UTF_8)
                     val id = dev.hatak.carplayprobe.aa.HeadUnitStore.install(ctx, listOf(text))
-                    LogBus.log("aa: head-unit certificate imported: ${id.describe()}")
+                    Unit
                     null
                 } catch (e: Exception) {
-                    LogBus.log("aa: head-unit certificate import failed: ${e.message}")
+                    Unit
                     "Not imported: ${e.message ?: e.toString()}"
                 }
             }
@@ -497,7 +419,7 @@ internal fun HeadUnitCertCard(enabled: Boolean) {
                 }
                 if (installed) ActionButton("Remove", R.drawable.ic_status_warning, primary = false, enabled = enabled) {
                     dev.hatak.carplayprobe.aa.HeadUnitStore.remove(ctx); installed = false; message = null
-                    LogBus.log("aa: head-unit certificate removed")
+                    Unit
                 }
             }
             TipRow("Stored on this phone only; the private key is encrypted with the phone's keystore.")
@@ -545,7 +467,7 @@ private fun openAndroidAutoSettings(ctx: android.content.Context) {
         ctx.startActivity(Intent().setClassName(AA_PACKAGE,
             "com.google.android.projection.gearhead.companion.settings.DefaultSettingsActivity")
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-    }.onFailure { LogBus.log("aa: couldn't open Android Auto settings: $it") }
+    }.onFailure { Unit }
 }
 
 /**
@@ -562,7 +484,7 @@ private fun openKeepAndroidAutoRunning(ctx: android.content.Context) {
     for (i in tries) {
         if (runCatching { ctx.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess) return
     }
-    LogBus.log("aa: couldn't open the background settings")
+    Unit
 }
 
 private val isHonorOrHuawei = android.os.Build.MANUFACTURER.lowercase().let { it.contains("honor") || it.contains("huawei") }

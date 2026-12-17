@@ -19,7 +19,7 @@ import kotlin.math.hypot
  * along the recorded path (enough for buttons, lists and map pans).
  */
 class MirrorTouchService : AccessibilityService() {
-    override fun onServiceConnected() { instance = this; LogBus.log("mirror-touch: accessibility service connected") }
+    override fun onServiceConnected() { instance = this; Unit }
     override fun onDestroy() { if (instance === this) instance = null; super.onDestroy() }
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {}
     override fun onInterrupt() {}
@@ -50,10 +50,10 @@ class MirrorTouchService : AccessibilityService() {
             for (intent in candidates) {
                 try {
                     ctx.startActivity(intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
-                    LogBus.log("mirror-touch: assistant launched (${intent.action}${intent.`package`?.let { " -> $it" } ?: ""}, from ${if (instance != null) "accessibility service" else "app"})")
+                    Unit
                     return
                 } catch (e: Throwable) {
-                    LogBus.log("mirror-touch: ${intent.action} failed: $e")
+                    Unit
                 }
             }
         }
@@ -76,7 +76,7 @@ class MirrorTouchService : AccessibilityService() {
         fun onCarTouch(ctx: Context, action: Int, nx: Float, ny: Float) {
             val svc = instance
             if (svc == null) {
-                if (!warned) { warned = true; LogBus.log("mirror-touch: accessibility service not enabled — car touches ignored") }
+                if (!warned) { warned = true; Unit }
                 return
             }
             val p = MirrorSource.toPhone(ctx, nx, ny)
@@ -163,13 +163,13 @@ class MirrorTouchService : AccessibilityService() {
         val ok = try {
             dispatchGesture(GestureDescription.Builder().addStroke(s).build(), null, null)
         } catch (e: Throwable) {
-            LogBus.log("mirror-touch: live gesture threw $e"); false
+            Unit; false
         }
         if (!ok) {
             liveOk = false
-            LogBus.log("mirror-touch: live (continued) gestures rejected — falling back to tap/swipe replay")
+            Unit
         } else if (label != null) {
-            LogBus.log("mirror-touch: live $label")
+            Unit
         }
         return ok
     }
@@ -194,6 +194,6 @@ class MirrorTouchService : AccessibilityService() {
             .addStroke(GestureDescription.StrokeDescription(path, 0, dur))
             .build()
         val ok = dispatchGesture(gesture, null, null)
-        LogBus.log("mirror-touch: $kind at ${first.x.toInt()},${first.y.toInt()} (${pts.size} pts, ${dur}ms) dispatched=$ok")
+        Unit
     }
 }

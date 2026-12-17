@@ -24,7 +24,6 @@ object NativeEngine {
     @JvmStatic private external fun nativeSendIap(h: Long, data: ByteArray): Int
     @JvmStatic private external fun nativeNotifyIapReady(h: Long)
     @JvmStatic private external fun nativeShutdown(h: Long)
-    @JvmStatic private external fun nativeSetLog(on: Boolean)
     @JvmStatic private external fun nativeDestroy(h: Long)
 
     // Every call holds the gate's read lock and only uses a handle that is still live; destroy shuts the engine
@@ -40,7 +39,6 @@ object NativeEngine {
 
     /** Create an engine with our pairing identity; returns an opaque handle (0 on failure). */
     @JvmStatic fun create(deviceId: String, model: String): Long {
-        nativeSetLog(LogBus.enabled)
         val h = nativeCreate(deviceId, model)
         if (h != 0L) live.add(h)
         return h
@@ -96,22 +94,21 @@ object NativeEngine {
         if (!w.tryLock(5, java.util.concurrent.TimeUnit.SECONDS)) {
             // A thread is still inside the engine after the shutdown: keep the engine (a small leak) rather than
             // free it under that thread.
-            LogBus.log("cp: engine still in use 5 s after shutdown — not freeing it"); return
+            Unit; return
         }
         try { nativeDestroy(h) } finally { w.unlock() }
     }
 
     // ---- callbacks the engine upcalls (keep the signatures in sync with cp_jni.c) -----------------
 
-    @JvmStatic fun onLog(line: String?) { LogBus.log("cp: $line") }
     @JvmStatic fun onDisplay(w: Int, h: Int, uuid: String?) {
-        LogBus.log("cp: display ${w}x$h uuid=$uuid")
+        Unit
         CpEngineSession.carDisplay = w to h
     }
-    @JvmStatic fun onStarted() { LogBus.log("cp: session started") }
+    @JvmStatic fun onStarted() { Unit }
     // The car is gone (control connection lost): end the session like the old engine did — a clean app restart,
     // ready for the next drive — instead of streaming into the dead link.
-    @JvmStatic fun onEnded() { LogBus.log("cp: session ended"); CarTouch.onSessionEnded() }
+    @JvmStatic fun onEnded() { Unit; CarTouch.onSessionEnded() }
 
     private val cmdExec = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "cp-commands").apply { isDaemon = true } }
 
@@ -129,7 +126,7 @@ object NativeEngine {
                 val p = (str ?: "").split('\n')   // "uuid\nname\ndisplayUUID"
                 CarTouch.onHidDevice(p.getOrElse(0) { "" }, p.getOrElse(1) { "" }, data, p.getOrElse(2) { "" })
             }
-            else -> LogBus.log("cp: command $cmd arg=$arg ${str ?: ""}")
+            else -> Unit
         }
     }
 }

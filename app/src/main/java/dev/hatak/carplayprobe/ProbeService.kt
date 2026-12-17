@@ -113,7 +113,7 @@ class ProbeService : Service() {
         fun saveManualBtMac(ctx: Context, input: String?): Boolean {
             val mac = input?.let { normalizeMac(it) ?: return false }
             ctx.getSharedPreferences(PREFS_BT, Context.MODE_PRIVATE).edit().putString(KEY_MANUAL_MAC, mac).apply()
-            LogBus.log("bt: phone Bluetooth address ${if (mac == null) "cleared" else "set by user to $mac"}")
+            Unit
             return true
         }
 
@@ -180,23 +180,23 @@ class ProbeService : Service() {
             when (intent.action) {
                 BluetoothDevice.ACTION_ACL_CONNECTED -> {
                     val transport = transportOf(intent)
-                    LogBus.log("ACL connected: ${describe(device)} transport=${transportName(transport)}")
+                    Unit
                 }
                 BluetoothDevice.ACTION_ACL_DISCONNECTED -> {
                     val transport = transportOf(intent)
-                    LogBus.log("ACL disconnected: ${describe(device)} transport=${transportName(transport)}")
+                    Unit
                 }
                 BluetoothDevice.ACTION_ACL_DISCONNECT_REQUESTED ->
-                    LogBus.log("ACL disconnect requested: ${describe(device)}")
+                    Unit
                 BluetoothDevice.ACTION_BOND_STATE_CHANGED -> {
                     val state = intent.getIntExtra(BluetoothDevice.EXTRA_BOND_STATE, -1)
                     val prev = intent.getIntExtra(BluetoothDevice.EXTRA_PREVIOUS_BOND_STATE, -1)
-                    LogBus.log("Bond state: ${describe(device)} ${bondName(prev)} -> ${bondName(state)}")
+                    Unit
                 }
                 BluetoothDevice.ACTION_PAIRING_REQUEST -> {
                     val variant = intent.getIntExtra(BluetoothDevice.EXTRA_PAIRING_VARIANT, -1)
                     val key = intent.getIntExtra(BluetoothDevice.EXTRA_PAIRING_KEY, -1)
-                    LogBus.log("Pairing request: ${describe(device)} variant=$variant key=$key")
+                    Unit
                 }
             }
         }
@@ -206,7 +206,7 @@ class ProbeService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        LogBus.init(this)
+        Unit
         AppRestart.appContext = applicationContext
         instance = this
         createChannel()
@@ -220,7 +220,7 @@ class ProbeService : Service() {
         }
         ContextCompat.registerReceiver(this, receiver, filter, ContextCompat.RECEIVER_EXPORTED)
         receiverRegistered = true
-        LogBus.log("Service started, watching ACL/bond events")
+        Unit
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -249,35 +249,34 @@ class ProbeService : Service() {
                             ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE or ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION)
                         val mpm = getSystemService(android.media.projection.MediaProjectionManager::class.java)
                         val mp = mpm.getMediaProjection(code, data)
-                        if (mp != null) MirrorSource.setProjection(mp) else LogBus.log("mirror: getMediaProjection returned null")
+                        if (mp != null) MirrorSource.setProjection(mp) else Unit
                     } catch (e: Throwable) {
-                        LogBus.error("mirror: screen-capture setup failed", e)
+                        Unit
                     }
                 }
             }
             ACTION_WIFI_TEST -> {
-                // Desk diagnostic: does WifiNetworkSpecifier surface its approval dialog?
                 val ssid = intent.getStringExtra(EXTRA_WIFI_SSID) ?: "test"
                 val pass = intent.getStringExtra(EXTRA_WIFI_PASS) ?: "00000000"
-                LogBus.log("=== wifi-test: requesting join to '$ssid' ===")
+                Unit
                 wifiJoin?.release()
-                wifiJoin = WifiJoin(this) { LogBus.log(it) }.also {
-                    it.join(ssid, pass) { LogBus.log("wifi-test: onJoined fired") }
+                wifiJoin = WifiJoin(this) { Unit }.also {
+                    it.join(ssid, pass) { Unit }
                 }
             }
             ACTION_AUTO_START -> {
                 // We're a foreground service now (onCreate called startForeground), so we may launch the
                 // activity from the background. MainActivity's EXTRA_AUTO_START path then presses Start
                 // without the Bluetooth toggle (the no-toggle attempt; the manual button stays as fallback).
-                LogBus.log("autostart: opening the app to start a session")
+                Unit
                 runCatching {
                     startActivity(Intent(this, MainActivity::class.java)
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
                         .putExtra(AppRestart.EXTRA_AUTO_START, true))
-                }.onFailure { LogBus.error("autostart: couldn't open the app", it) }
+                }.onFailure { Unit }
             }
             ACTION_STOP -> {
-                LogBus.log("Stop requested")
+                Unit
                 stopSelf()
             }
         }
@@ -295,14 +294,14 @@ class ProbeService : Service() {
             receiverRegistered = false
         }
         if (instance === this) instance = null
-        LogBus.log("Service stopped")
+        Unit
         super.onDestroy()
     }
 
     @Volatile private var wifiJoin: WifiJoin? = null
     /** Clear a previous attempt's state (engine session, Wi-Fi request + process network bind). */
     private fun resetPhase4State() {
-        if (wifiJoin != null) LogBus.log("Phase 4: resetting stale state from a previous attempt (wifi)")
+        if (wifiJoin != null) Unit
         // Drop the previous session's engine before a new attempt. Without this the car's reconnect after a
         // dropped session hit "cpengine: already running" and never got the picture back.
         CpEngineSession.stop()
@@ -318,7 +317,7 @@ class ProbeService : Service() {
      * resume re-asks for it; Android Auto has no projection and resumes with no prompt.
      */
     fun pauseSession() {
-        LogBus.log("session: car gone — pausing (locks released; Bluetooth listener stays up for the next drive)")
+        Unit
         runCatching { AndroidAutoHU.stop() }         // was leaking past the session, forwarding AA media to a dead engine
         runCatching { CpEngineSession.stop() }
         runCatching { ScreenEncoder.stop() }
@@ -404,11 +403,10 @@ class ProbeService : Service() {
         val wm = applicationContext.getSystemService(android.net.wifi.WifiManager::class.java) ?: return
         wifiLocks = listOf(android.net.wifi.WifiManager.WIFI_MODE_FULL_LOW_LATENCY)
             .mapNotNull { mode -> runCatching { wm.createWifiLock(mode, "carplay-$mode").apply { setReferenceCounted(false); acquire() } }.getOrNull() }
-        LogBus.log("wifi: holding ${wifiLocks.size} Wi-Fi low-latency lock while connected to the car")
+        Unit
         if (BuildConfig.DEBUG) startWifiStats(wm)
     }
 
-    // Screen-lag diagnostics (debug builds): once a second, the car Wi-Fi link and whether Android can keep
     // its radio in low-latency mode. Car tests showed the lag comes and goes with the link's round-trip time
     // (~10 ms vs 100-200 ms with touch reports bunched ~300 ms apart): typical of Wi-Fi power saving, which
     // the low-latency lock only prevents while the app is in front with the screen on.
@@ -424,10 +422,7 @@ class ProbeService : Service() {
                     val screenOn = pm?.isInteractive == true
                     val front = MainActivity.visible
                     val band = when (i?.frequency ?: 0) { in 2400..2500 -> "2.4 GHz"; in 4900..5900 -> "5 GHz"; in 5925..7125 -> "6 GHz"; else -> "?" }
-                    LogBus.log("wifi lag: " + (if (i == null) "no link info" else
-                        "rssi ${i.rssi} dBm, ${i.frequency} MHz ($band), link ${i.linkSpeed} Mbit/s (tx ${i.txLinkSpeedMbps} / rx ${i.rxLinkSpeedMbps})") +
-                        ", screen ${if (screenOn) "on" else "off"}, app ${if (front) "in front" else "in background"}, low-latency lock " +
-                        if (screenOn && front) "can be in effect" else "inactive (needs screen on + app in front)")
+                    Unit
                 }
             } catch (_: InterruptedException) {}
         }, "wifi-stats").apply { isDaemon = true; start() }
@@ -444,7 +439,7 @@ class ProbeService : Service() {
                 val out = "/data/local/tmp/car-" + java.text.SimpleDateFormat("yyyyMMdd-HHmmss", java.util.Locale.US).format(java.util.Date()) + ".pcap"
                 val p = Runtime.getRuntime().exec(arrayOf("su", "-c", "[ -x $tool ] && exec $tool wlan0 $out 1200"))
                 if (!p.waitFor(2, java.util.concurrent.TimeUnit.SECONDS)) {
-                    LogBus.log("diag: capturing car Wi-Fi traffic (root) -> $out (20 min)")
+                    Unit
                 }
             } catch (_: Throwable) { /* no root: nothing to do */ }
         }, "diag-capture").start()
@@ -453,20 +448,20 @@ class ProbeService : Service() {
     // Fully root-free Phase-4 bring-up: join the car's AP via WifiNetworkSpecifier, then (once
     // joined + process bound to that network) start the in-app receiver + NsdManager. No su.
     private fun launchWirelessBringupRootfree(ssid: String, pass: String) {
-        if (wifiJoin != null) { LogBus.log("wifi: bringup already running"); return }
-        LogBus.log("Phase 4 (root-free): joining car AP '$ssid' via WifiNetworkSpecifier …")
-        LogBus.log(">>> ACTION: a 'Connect to $ssid?' dialog will pop up on the PHONE — TAP CONNECT NOW (car waits ~25s) <<<")
+        if (wifiJoin != null) { Unit; return }
+        Unit
+        Unit
         // Shown in the app's status bar (above Start), not as a Toast: a Toast covered the system's
         // Wi-Fi "Connect" dialog it was pointing at.
         CarStatus.set("Tap CONNECT on the Wi-Fi pop-up to join \"$ssid\"")
         startDiagCapture()
-        wifiJoin = WifiJoin(this, onUnavailable = ::onCarWifiUnavailable, onLost = ::onCarWifiLost) { LogBus.log(it) }.also {
+        wifiJoin = WifiJoin(this, onUnavailable = ::onCarWifiUnavailable, onLost = ::onCarWifiLost) { Unit }.also {
             it.join(ssid, pass) { _ ->
                 // Bound to the car AP network now: keep the radio out of power save and the CPU awake for the
                 // drive (since the engine switch nothing took these: the box receiver's start did), then
                 // drive the session with our engine.
                 holdWifiAwake(true)
-                CpEngineSession.start(this, receiverDeviceId()) { LogBus.log(it) }
+                CpEngineSession.start(this, receiverDeviceId()) { Unit }
             }
         }
     }
@@ -495,18 +490,18 @@ class ProbeService : Service() {
     private fun parseUuid(value: String?): UUID? = try {
         UUID.fromString(value?.trim())
     } catch (e: Exception) {
-        LogBus.error("Invalid UUID '$value'", e)
+        Unit
         null
     }
 
     private fun startServer(uuid: UUID, name: String, insecure: Boolean, reply: Boolean, replyLink: Boolean, drive: Boolean) {
         if (serverRunning) {
-            LogBus.log("Server already running")
+            Unit
             return
         }
         val bt = adapter
         if (bt == null) {
-            LogBus.log("No Bluetooth adapter")
+            Unit
             return
         }
         serverRunning = true
@@ -532,15 +527,15 @@ class ProbeService : Service() {
                     // Early = registered while Bluetooth was still starting up: either we waited for it, or
                     // the stack was already up in its low-energy phase (Start pressed with Bluetooth "off").
                     carplayRegisteredEarly = waitingForBt || bt.state != BluetoothAdapter.STATE_ON
-                    if (waitingForBt) { waitingForBt = false; LogBus.log("CarPlay re-registered after Bluetooth restart (state=${bt.state})") }
-                    LogBus.log("Listening: name='$name' uuid=$uuid insecure=$insecure replyDetect=$reply replyLink=$replyLink drive=$drive synAck=$synAckHandshake")
+                    if (waitingForBt) { waitingForBt = false; Unit }
+                    Unit
                     created
                 }
-                LogBus.log("Waiting for accept")
+                Unit
                 val socket = listening.accept()
                 serverClient = socket
                 acquireCpuLock()   // CPU awake through the BT handshake + Wi-Fi join, so a background reconnect isn't frozen
-                LogBus.log("Accepted from ${describe(socket.remoteDevice)} type=${socket.connectionType} maxRx=${socket.maxReceivePacketSize}")
+                Unit
                 CarStatus.set("Car connected over Bluetooth — pairing…")
                 // Reset stale Phase-4 state from a previous attempt so this connection starts
                 // clean (a leftover wifiJoin would block the new join + keep the process bound
@@ -566,7 +561,7 @@ class ProbeService : Service() {
                     // the system registers its profiles one by one during start-up, and an early
                     // success can land ours before the last of them (contacts/messages).
                     if (!bt.isEnabled) {
-                        if (!waitingForBt) LogBus.log("Bluetooth is off — retrying CarPlay registration continuously while it starts up")
+                        if (!waitingForBt) Unit
                         waitingForBt = true
                         // Fast retries only while it's starting up (to land early in the SDP list); while it
                         // stays off, don't spin 200x/s.
@@ -575,7 +570,7 @@ class ProbeService : Service() {
                         try { Thread.sleep(if (starting) 5 else 300) } catch (_: InterruptedException) {}
                         continue
                     }
-                    LogBus.error("Server error, recreating server socket in 1s", e)
+                    Unit
                     try {
                         Thread.sleep(1000)
                     } catch (_: InterruptedException) {
@@ -585,7 +580,7 @@ class ProbeService : Service() {
         }
         closeQuietly(ss)
         serverSocket = null
-        LogBus.log("Server loop ended")
+        Unit
     }
 
     private fun stopServer() {
@@ -612,12 +607,12 @@ class ProbeService : Service() {
     private fun connectClient(address: String, uuid: UUID, insecure: Boolean, reply: Boolean, replyLink: Boolean, drive: Boolean) {
         val bt = adapter
         if (bt == null) {
-            LogBus.log("No Bluetooth adapter")
+            Unit
             return
         }
         synchronized(clientLock) {
             clientSocket?.let {
-                LogBus.log("Client already active, closing previous socket")
+                Unit
                 closeQuietly(it)
             }
             clientSocket = null
@@ -629,7 +624,7 @@ class ProbeService : Service() {
                 try {
                     if (bt.isDiscovering) bt.cancelDiscovery()
                 } catch (e: SecurityException) {
-                    LogBus.error("cancelDiscovery", e)
+                    Unit
                 }
                 val local = if (insecure) {
                     device.createInsecureRfcommSocketToServiceRecord(uuid)
@@ -638,12 +633,12 @@ class ProbeService : Service() {
                 }
                 socket = local
                 synchronized(clientLock) { clientSocket = local }
-                LogBus.log("Client connecting to ${describe(device)} uuid=$uuid insecure=$insecure replyDetect=$reply")
+                Unit
                 local.connect()
-                LogBus.log("Client connected to ${describe(device)} type=${local.connectionType} maxRx=${local.maxReceivePacketSize}")
+                Unit
                 readLoop(local, "client", reply, replyLink, drive)
             } catch (e: Exception) {
-                LogBus.error("Client error", e)
+                Unit
             } finally {
                 closeQuietly(socket)
                 synchronized(clientLock) {
@@ -673,9 +668,9 @@ class ProbeService : Service() {
                 val lines = ArrayList<String>()
                 lines.add("TX ${data.size} bytes to $peer [$role] ($label)")
                 HexDump.lines(data, data.size).forEach { lines.add("TX $it") }
-                LogBus.logLines(lines)
+                Unit
             } catch (e: Exception) {
-                LogBus.error("[$role] TX failed ($label)", e)
+                Unit
             }
         }
 
@@ -683,8 +678,8 @@ class ProbeService : Service() {
             Iap2LinkEngine(
                 mode = if (drive) Iap2LinkEngine.Mode.DRIVE else Iap2LinkEngine.Mode.PASSIVE,
                 send = sendRaw,
-                log = { LogBus.log(it) },
-                logLines = { LogBus.logLines(it) },
+                log = { Unit },
+                logLines = { Unit },
                 // Join the car AP (WifiNetworkSpecifier), then our engine runs the CarPlay session.
                 onWifiConfig = { ssid, pass, _, _ ->
                     socket.remoteDevice?.address?.let { CarPairing.remember(this, it) }   // Start skips discoverable next time
@@ -701,14 +696,14 @@ class ProbeService : Service() {
             while (true) {
                 val n = input.read(buf)
                 if (n < 0) {
-                    LogBus.log("[$role] EOF from $peer after $total bytes")
+                    Unit
                     break
                 }
                 if (n == 0) continue
                 val lines = ArrayList<String>()
                 lines.add("RX $n bytes from $peer [$role] (stream offset $total)")
                 HexDump.lines(buf, n, total).forEach { lines.add("RX $it") }
-                LogBus.logLines(lines)
+                Unit
                 total += n
 
                 if (engine != null) {
@@ -727,28 +722,28 @@ class ProbeService : Service() {
                             }
                         }
                     }
-                    if (annotated.isNotEmpty()) LogBus.logLines(annotated)
+                    if (annotated.isNotEmpty()) Unit
                 }
 
                 repeat(iap2.countDetects(buf, n)) {
-                    LogBus.log("iAP2 detect received")
+                    Unit
                     if (reply) {
                         if (replies < MAX_DETECT_REPLIES) {
                             replies++
                             sendRaw(Iap2Stream.DETECT.copyOf(), "detect reply ${replies}/$MAX_DETECT_REPLIES")
                         } else if (replies == MAX_DETECT_REPLIES) {
                             replies++
-                            LogBus.log("[$role] Detect reply cap of $MAX_DETECT_REPLIES reached, no more replies on this connection")
+                            Unit
                         }
                     }
                 }
             }
         } catch (e: Exception) {
-            LogBus.error("[$role] Read ended from $peer after $total bytes", e)
+            Unit
         } finally {
             engine?.stop()
             closeQuietly(socket)
-            LogBus.log("[$role] Disconnected $peer")
+            Unit
         }
     }
 

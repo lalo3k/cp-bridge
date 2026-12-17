@@ -79,9 +79,9 @@ class MainActivity : ComponentActivity() {
     // "Auto-start in the car": the CompanionDeviceManager chooser confirming the car (see CarCompanion).
     private val associateLauncher = registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { r ->
         if (r.resultCode == Activity.RESULT_OK) {
-            CarCompanion.onAssociationResultOk(applicationContext); LogBus.log("autostart: enabled")
+            CarCompanion.onAssociationResultOk(applicationContext); Unit
             ensureBatteryExempt()   // so the background reconnect isn't frozen (esp. on Honor)
-        } else LogBus.log("autostart: association cancelled")
+        } else Unit
     }
 
     /** Ask to ignore battery optimisation so a background reconnect (auto-start / pause-resume) isn't
@@ -121,14 +121,14 @@ class MainActivity : ComponentActivity() {
                 .putExtra(ProbeService.EXTRA_PROJ_CODE, r.resultCode)
                 .putExtra(ProbeService.EXTRA_PROJ_DATA, data))
         } else {
-            LogBus.log("mirror: screen capture not allowed — the car will show the test pattern")
+            Unit
         }
         if (startAfterConsent) { startAfterConsent = false; startServer() }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        LogBus.init(applicationContext)
+        Unit
         AaCert.init(applicationContext)
         AppRestart.appContext = applicationContext
         if (!CarStatus.serverRunning) PhoneVolume.restore(applicationContext)   // after a crash mid-session
@@ -158,20 +158,20 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         if (intent.getBooleanExtra(AppRestart.EXTRA_AUTO_START, false) && !CarStatus.serverRunning) {
-            LogBus.log("autostart: app already open — starting")
+            Unit
             autoStart = true
             onStartPressed()
         }
     }
 
-    override fun onStart() { super.onStart(); visible = true; if (BuildConfig.DEBUG) android.util.Log.i("CarPlayProbe", "main: visible") }
-    override fun onStop() { visible = false; if (BuildConfig.DEBUG) android.util.Log.i("CarPlayProbe", "main: hidden"); super.onStop() }
+    override fun onStart() { super.onStart(); visible = true }
+    override fun onStop() { visible = false; super.onStop() }
 
     override fun onPostCreate(savedInstanceState: Bundle?) {
         super.onPostCreate(savedInstanceState)
         // Reopened by AppRestart after a car session ended: start again right away.
         if (savedInstanceState == null && intent?.getBooleanExtra(AppRestart.EXTRA_AUTO_START, false) == true) {
-            LogBus.log("session: auto-start after restart")
+            Unit
             autoStart = true   // already paired + mid-drive: no visibility pop-up
             onStartPressed()
         }
@@ -183,8 +183,7 @@ class MainActivity : ComponentActivity() {
     // (Honor test 20:14: "Create bond ... Local initiated" -> no CarPlay; every working Samsung pairing
     // was preceded by "Discoverable for 300s").
     private val discoverableLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
-        LogBus.log(if (r.resultCode > 0) "pairing: phone discoverable for ${r.resultCode}s — now add it from the car"
-                   else "pairing: discoverable not allowed")
+        Unit
         ensureWifiOn()
     }
     // CarPlay video/touch run over the car's Wi-Fi: with Wi-Fi off, joining the car's network fails
@@ -192,7 +191,7 @@ class MainActivity : ComponentActivity() {
     private fun ensureWifiOn() {
         val wm = applicationContext.getSystemService(android.net.wifi.WifiManager::class.java)
         if (runCatching { wm?.isWifiEnabled }.getOrNull() == false) {
-            LogBus.log("wifi: Wi-Fi is off — CarPlay needs it; asking to switch it on")
+            Unit
             runCatching { startActivity(Intent(Settings.Panel.ACTION_WIFI)) }
         }
     }
@@ -261,8 +260,7 @@ class MainActivity : ComponentActivity() {
     // the BMW reads at pairing. Apps can't switch Bluetooth themselves (Android 13+); these are the
     // system's confirmation dialogs (REQUEST_DISABLE is hidden API but handled by Settings on both phones).
     private val btOffLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
-        LogBus.log(if (r.resultCode == Activity.RESULT_OK) "pairing: Bluetooth switched off — starting, then turning it back on"
-                   else "pairing: Bluetooth stays on — CarPlay may be too far down the list (see the card)")
+        Unit
         startServerNow()
     }
 
@@ -294,7 +292,7 @@ class MainActivity : ComponentActivity() {
                 .putExtra(ProbeService.EXTRA_DRIVE, true)
                 .putExtra(ProbeService.EXTRA_SYNACK, true))
         } catch (e: Exception) {
-            LogBus.error("Cannot start service", e)
+            Unit
         }
         // Make the phone visible so the car can find it and start the pairing itself (the flow in
         // which it opens CarPlay). After the server so the CarPlay service is already advertised.
@@ -303,7 +301,7 @@ class MainActivity : ComponentActivity() {
             autoStart -> autoStart = false
             visibleAfterStart -> { visibleAfterStart = false; pairNewCar() }
             carPaired -> {
-                LogBus.log("pairing: ${CarPairing.pairedCar(this)} already paired — not making the phone discoverable")
+                Unit
                 val bt = getSystemService(android.bluetooth.BluetoothManager::class.java)?.adapter
                 if (bt?.isEnabled == false) btOnLauncher.launch(Intent(android.bluetooth.BluetoothAdapter.ACTION_REQUEST_ENABLE))
                 else ensureWifiOn()
@@ -418,10 +416,6 @@ private fun MainScreen(
             CarCallsCard(callsAllowed) { callsAllowed = PhoneStatus.callsAllowed(ctx) }
             CarGpsCard(enabled = !running, mockApp = mockLocationApp)
 
-            // Logs: enable session logging (on by default in debug) and email it to support. Shown on every
-            // build so a release user can turn logs on when asked, reproduce, and send — no special build.
-            LogsCard()
-
             // App version at the very bottom of the scrolling part.
             Text(
                 "CarPlay Bridge ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}) · ${BuildConfig.GIT_COMMIT}" +
@@ -451,7 +445,7 @@ private fun MainScreen(
                         shape = androidx.compose.foundation.shape.RoundedCornerShape(28.dp),
                         modifier = Modifier.fillMaxWidth().height(56.dp)
                             .combinedClickable(onClick = { stopHint = true },
-                                onLongClick = { LogBus.log("Stop: long-pressed in the app"); onStop() }),
+                                onLongClick = { Unit; onStop() }),
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Text(if (stopHint) "Hold to stop" else "Stop (hold)", fontSize = 20.sp,

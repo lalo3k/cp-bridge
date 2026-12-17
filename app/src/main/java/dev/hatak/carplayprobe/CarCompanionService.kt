@@ -15,13 +15,13 @@ class CarCompanionService : CompanionDeviceService() {
     // onDevicePresenceEvent, but this one is correct and present through API 36.
     @Suppress("OVERRIDE_DEPRECATION")
     override fun onDeviceAppeared(associationInfo: AssociationInfo) {
-        LogBus.init(applicationContext)
-        LogBus.log("autostart: car appeared (association ${associationInfo.id})")
+        Unit
+        Unit
         AutoStart.trigger(applicationContext)
     }
 
     @Suppress("OVERRIDE_DEPRECATION")
     override fun onDeviceDisappeared(associationInfo: AssociationInfo) {
-        LogBus.log("autostart: car disappeared (association ${associationInfo.id})")
+        Unit
     }
 }

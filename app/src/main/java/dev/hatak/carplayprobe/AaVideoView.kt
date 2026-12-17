@@ -53,7 +53,7 @@ class AaVideoView(ctx: Context, private val carW: Int, private val carH: Int) : 
         texture.scaleX = sx; texture.scaleY = sy
         texture.translationX = -(mx / 2f) * sx
         texture.translationY = -(my / 2f) * sy
-        LogBus.log("aa-video: AA frame ${w}x$h band ${bandW}x$bandH -> car ${carW}x$carH")
+        Unit
     }
 
     override fun onSurfaceTextureAvailable(st: SurfaceTexture, w: Int, h: Int) {
@@ -73,7 +73,6 @@ class AaVideoView(ctx: Context, private val carW: Int, private val carH: Int) : 
         codec = null
     }
 
-    // Screen-lag diagnostics (debug builds): once a second, frames in / to the decoder / rendered, the queue
     // depth and the longest wait in it, and frames the decoder was too busy to take (dropped).
     private val statIn = java.util.concurrent.atomic.AtomicInteger()
     private val statRendered = java.util.concurrent.atomic.AtomicInteger()
@@ -86,8 +85,7 @@ class AaVideoView(ctx: Context, private val carW: Int, private val carH: Int) : 
         statAt = now
         val inN = statIn.getAndSet(0); val rendered = statRendered.getAndSet(0)
         if (inN > 0 || rendered > 0 || depth > 0)
-            LogBus.log("aa-video lag: in $inN, decoded $statDecoded, rendered $rendered, queue $depth (max $statMaxDepth), " +
-                "longest wait ${statMaxWaitMs} ms, decoder-busy drops $statBusy")
+            Unit
         statDecoded = 0; statBusy = 0; statMaxDepth = 0; statMaxWaitMs = 0
     }
 
@@ -98,7 +96,7 @@ class AaVideoView(ctx: Context, private val carW: Int, private val carH: Int) : 
         AndroidAutoHU.videoSink = { au ->
             if (nalType(au) == 7) config = au
             statIn.incrementAndGet()
-            if (!queue.offer(System.nanoTime() to au)) { queue.clear(); LogBus.log("aa-video: decoder behind, dropped queued frames") }
+            if (!queue.offer(System.nanoTime() to au)) { queue.clear(); Unit }
         }
         var started = false
         var frames = 0
@@ -123,16 +121,16 @@ class AaVideoView(ctx: Context, private val carW: Int, private val carH: Int) : 
                     queueInput(mc, cfg, MediaCodec.BUFFER_FLAG_CODEC_CONFIG)
                     started = true
                     post { hint.visibility = GONE }
-                    LogBus.log("aa-video: decoder up ${w}x$h")
+                    Unit
                     if (type == 7) continue
                 }
                 if (type == 7) { queueInput(codec ?: break, au, MediaCodec.BUFFER_FLAG_CODEC_CONFIG); continue }
                 queueInput(codec ?: break, au, if (type == 5) MediaCodec.BUFFER_FLAG_KEY_FRAME else 0)
-                if (++frames % 300 == 0) LogBus.log("aa-video: decoded $frames frames")
+                if (++frames % 300 == 0) Unit
             }
         } catch (_: InterruptedException) {
         } catch (e: Throwable) {
-            LogBus.log("aa-video: decode error: $e")
+            Unit
         }
     }
 

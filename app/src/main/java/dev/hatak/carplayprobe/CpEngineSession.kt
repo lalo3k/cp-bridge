@@ -200,6 +200,5 @@ object CpEngineSession {
         NowPlaying.stop()
         carFeatures?.stop(); carFeatures = null
         if (h != 0L) runCatching { NativeEngine.destroy(h) }
-        if (wasRunning && ::log.isInitialized) log("cpengine: stopped (engine destroyed, advert + browse released)")
     }
 }

@@ -51,8 +51,7 @@ object AaPanel {
         panelW = pw
         aaW = carW - pw
         if (side(ctx) == Side.LEFT) { panelX = 0; aaX = pw } else { aaX = 0; panelX = aaW }
-        LogBus.log("aa-panel: " + if (pw == 0) "off (enabled=${enabled(ctx)}, capture=${MirrorSource.ready})"
-                   else "phone panel ${pw}px on the ${side(ctx).label.lowercase()}, Android Auto ${aaW}px")
+        Unit
     }
 
     fun inPanel(x: Float) = panelW > 0 && x >= panelX && x < panelX + panelW
@@ -82,7 +81,7 @@ object AaPanel {
         override fun onSurfaceTextureAvailable(st: SurfaceTexture, sw: Int, sh: Int) {
             st.setDefaultBufferSize(w, h)
             val s = Surface(st).also { surface = it }
-            if (!MirrorSource.attach(context, s, w, h)) LogBus.log("aa-panel: screen capture not available")
+            if (!MirrorSource.attach(context, s, w, h)) Unit
         }
         override fun onSurfaceTextureSizeChanged(st: SurfaceTexture, sw: Int, sh: Int) {}
         override fun onSurfaceTextureDestroyed(st: SurfaceTexture): Boolean {

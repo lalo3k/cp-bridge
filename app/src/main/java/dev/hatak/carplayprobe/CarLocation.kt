@@ -46,7 +46,7 @@ object CarLocation {
 
     fun openDeveloperOptions(ctx: Context) {
         runCatching { ctx.startActivity(Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-            .onFailure { LogBus.log("carlocation: couldn't open developer options: ${it.message}") }
+            .onFailure { Unit }
     }
 
     /** Ready to use the car's GPS this session: switched on and allowed. */
@@ -74,7 +74,7 @@ object CarLocation {
                     .setAccuracy(ProviderProperties.ACCURACY_FINE).build())
                 m.setTestProviderEnabled(PROVIDER, true)
                 providerOn = true
-                LogBus.log("carlocation: using the car's GPS")
+                Unit
             }
             val loc = Location(PROVIDER).apply {
                 latitude = f.lat; longitude = f.lon; time = f.timeMs
@@ -85,13 +85,13 @@ object CarLocation {
                 f.altitudeM?.let { altitude = it }
             }
             m.setTestProviderLocation(PROVIDER, loc)
-            if (fixes++ % 60 == 0) LogBus.log("carlocation: fix %.5f,%.5f ±%.0f m".format(f.lat, f.lon, f.accuracyM))
+            if (fixes++ % 60 == 0) Unit
         } catch (e: SecurityException) {
-            LogBus.log("carlocation: not the mock location app, can't use the car's GPS")
+            Unit
             providerOn = false
             return
         } catch (e: Exception) {
-            LogBus.log("carlocation: fix rejected: ${e.message}")
+            Unit
         }
         main.removeCallbacks(staleCheck)
         main.postDelayed(staleCheck, STALE_MS)
@@ -104,6 +104,6 @@ object CarLocation {
         if (!providerOn) return
         providerOn = false
         runCatching { lm?.removeTestProvider(PROVIDER) }
-        LogBus.log("carlocation: back to the phone's GPS ($why)")
+        Unit
     }
 }

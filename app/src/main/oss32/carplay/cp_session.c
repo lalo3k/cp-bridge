@@ -140,7 +140,7 @@ static void englog_impl(cp_engine *e, const char *fmt, ...) {
 #else
 // Release (CP_HARDEN): the log format strings — "license: valid for this car", etc. — must NOT ship in the
 // binary (they'd map out the licensing logic for an attacker). Discard them at the preprocessor, so nothing
-// is compiled in. Release logging is off on the Kotlin side anyway (LogBus is debug-only).
+// is compiled in.
 #define englog(e, ...) ((void)(e))
 #endif
 

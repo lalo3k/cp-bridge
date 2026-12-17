@@ -35,14 +35,14 @@ object PhoneButton {
         if (swallowed) count = 1   // the press the car didn't send
         lastMs = now
         count++
-        LogBus.log("$TAG: press $count" + if (swallowed) " (after a pause: +1 for the press the car swallowed)" else " (+$gap ms)")
+        Unit
         main.removeCallbacks(resolve)
         if (count >= 3) resolve.run() else main.postDelayed(resolve, WINDOW_MS)
     }
 
     private fun act(n: Int) {
         when (n) {
-            1 -> LogBus.log("$TAG: 1 press -> nothing (2 = next track, 3 = dialer)")
+            1 -> Unit
             2 -> CarTouch.sendMediaKey(KeyEvent.KEYCODE_MEDIA_NEXT)
             else -> openDialer()
         }
@@ -53,7 +53,7 @@ object PhoneButton {
             // KEYCODE_CALL: a head unit's phone key — Android Auto opens its own dialer.
             AndroidAutoHU.key(KeyEvent.KEYCODE_CALL, true)
             AndroidAutoHU.key(KeyEvent.KEYCODE_CALL, false)
-            LogBus.log("$TAG: 3 presses -> Android Auto dialer (KEYCODE_CALL)")
+            Unit
             return
         }
         val ctx = MirrorTouchService.instance ?: AppRestart.appContext ?: return
@@ -61,6 +61,6 @@ object PhoneButton {
             ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_DIAL)
                 .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
         }.isSuccess
-        LogBus.log("$TAG: 3 presses -> phone dialer (${if (ok) "opened" else "failed"})")
+        Unit
     }
 }

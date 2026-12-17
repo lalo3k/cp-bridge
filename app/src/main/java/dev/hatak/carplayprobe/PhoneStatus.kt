@@ -108,7 +108,7 @@ object PhoneStatus {
             tm = t
             comms = Comms(-1, t.networkOperatorName?.takeIf { it.isNotBlank() }, false, airplane(app), 0)
             if (!has(app, Manifest.permission.READ_PHONE_STATE)) {
-                LogBus.log("phone: no phone-status permission, the car gets the carrier name only")
+                Unit
                 onComms(comms); onCall(call)
                 return@post
             }
@@ -121,7 +121,7 @@ object PhoneStatus {
                 override fun onCallStateChanged(state: Int) = onCallState(state, null)
             }
             runCatching { t.registerTelephonyCallback(mainExec, cb); tmCallback = cb }
-                .onFailure { LogBus.log("phone: telephony callback failed: ${it.message}") }
+                .onFailure { Unit }
             // The caller's number comes only with the PHONE_STATE broadcast (and only with call-log access).
             val r = object : BroadcastReceiver() {
                 override fun onReceive(c: Context, i: Intent) {
@@ -175,7 +175,7 @@ object PhoneStatus {
         val next = Call(state, num, if (num != null && num == prev.number) prev.name else num?.let { contactName(it) }, incoming)
         if (next != prev) {
             call = next
-            LogBus.log("phone: call ${listOf("idle", "ringing", "active")[state]}" + if (incoming) " (incoming)" else "")
+            Unit
             onCall?.invoke(next)
             updateComms(comms)
         }
@@ -197,18 +197,18 @@ object PhoneStatus {
     // ---- The car's call buttons -------------------------------------------------------------------
     @SuppressLint("MissingPermission")
     fun answer(ctx: Context) {
-        if (!has(ctx, Manifest.permission.ANSWER_PHONE_CALLS)) { LogBus.log("phone: car asked to answer, no permission"); return }
+        if (!has(ctx, Manifest.permission.ANSWER_PHONE_CALLS)) { Unit; return }
         runCatching { ctx.getSystemService(TelecomManager::class.java).acceptRingingCall() }
-            .onSuccess { LogBus.log("phone: answered from the car") }
-            .onFailure { LogBus.log("phone: answer failed: ${it.message}") }
+            .onSuccess { Unit }
+            .onFailure { Unit }
     }
 
     @SuppressLint("MissingPermission")
     fun hangUp(ctx: Context) {
-        if (!has(ctx, Manifest.permission.ANSWER_PHONE_CALLS)) { LogBus.log("phone: car asked to end the call, no permission"); return }
+        if (!has(ctx, Manifest.permission.ANSWER_PHONE_CALLS)) { Unit; return }
         @Suppress("DEPRECATION")
         runCatching { ctx.getSystemService(TelecomManager::class.java).endCall() }
-            .onSuccess { LogBus.log("phone: ended from the car: $it") }
-            .onFailure { LogBus.log("phone: end call failed: ${it.message}") }
+            .onSuccess { Unit }
+            .onFailure { Unit }
     }
 }

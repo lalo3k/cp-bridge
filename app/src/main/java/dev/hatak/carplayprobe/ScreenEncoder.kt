@@ -43,8 +43,6 @@ object ScreenEncoder {
     @Volatile var height = 720
     @Volatile private var running = false
     @Volatile private var lastConfig: ByteArray? = null   // our encoder's SPS/PPS, re-sent to a new engine session
-    /** Desk tests without a car: write the encoded stream here instead of sending it. */
-    @Volatile var deskDump: java.io.OutputStream? = null
     private var touchDownTime = 0L
     private var codec: MediaCodec? = null
     private var virtualDisplay: VirtualDisplay? = null
@@ -52,7 +50,7 @@ object ScreenEncoder {
     private var drainThread: Thread? = null
     private var animThread: Thread? = null
 
-    private fun log(m: String) = LogBus.log("$TAG: $m")
+    private fun log(m: String) = Unit
 
     /** Called by native (on the control-client poller thread) when the screen stream is ready. */
     @JvmStatic
@@ -197,11 +195,6 @@ object ScreenEncoder {
                 if (buf != null && info.size > 0) {
                     buf.position(info.offset); buf.limit(info.offset + info.size)
                     val bytes = ByteArray(info.size); buf.get(bytes)
-                    deskDump?.let { out ->
-                        out.write(bytes); out.flush()
-                        if ((info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG) == 0 && ++frames % 30 == 0) log("desk: dumped $frames frames")
-                        mc.releaseOutputBuffer(idx, false); continue
-                    }
                     val nalus = splitNalus(bytes)
                     if ((info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG) != 0) {
                         // Config for WriteVideo's first-frame path: EXACTLY 00000001 SPS 00000001 PPS

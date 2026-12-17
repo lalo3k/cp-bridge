@@ -57,7 +57,7 @@ object CarCompanion {
         val car = CarPairing.pairedCar(ctx) ?: return
         startObserving(ctx, car)
         AutoStart.setEnabled(ctx, true)
-        LogBus.log("autostart: association complete; observing the car's Bluetooth presence")
+        Unit
     }
 
     @SuppressLint("NewApi")
@@ -66,7 +66,7 @@ object CarCompanion {
         val mac = runCatching { info.deviceMacAddress?.toString() }.getOrNull() ?: CarPairing.pairedCar(ctx)
         if (mac != null) startObserving(ctx, mac)
         AutoStart.setEnabled(ctx, true)
-        LogBus.log("autostart: association ${info.id} created; observing presence of $mac")
+        Unit
     }
 
     @SuppressLint("NewApi", "MissingPermission")
@@ -74,7 +74,7 @@ object CarCompanion {
         if (!supported()) return
         @Suppress("DEPRECATION")
         runCatching { cdm(ctx)?.startObservingDevicePresence(carMac) }
-            .onFailure { LogBus.log("autostart: startObservingDevicePresence failed: ${it.message}") }
+            .onFailure { Unit }
     }
 
     /** Turn the feature off: stop observing and drop the association(s). */
@@ -87,7 +87,7 @@ object CarCompanion {
             @Suppress("DEPRECATION")
             CarPairing.pairedCar(ctx)?.let { mgr.stopObservingDevicePresence(it) }
             mgr.myAssociations.forEach { a -> runCatching { mgr.disassociate(a.id) } }
-        }.onFailure { LogBus.log("autostart: stop failed: ${it.message}") }
-        LogBus.log("autostart: disabled; association removed")
+        }.onFailure { Unit }
+        Unit
     }
 }

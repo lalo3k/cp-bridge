@@ -42,7 +42,7 @@ object AudioCapture {
     @Volatile var sendToCar = true                           // false = level-meter only (desk test)
     @Volatile private var carAccepted = false
 
-    private fun log(m: String) = LogBus.log("audio: $m")
+    private fun log(m: String) = Unit
 
     @SuppressLint("MissingPermission")   // RECORD_AUDIO is requested by MainActivity before Start
     fun start(projection: MediaProjection) {

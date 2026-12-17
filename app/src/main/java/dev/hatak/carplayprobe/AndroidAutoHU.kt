@@ -27,8 +27,6 @@ object AndroidAutoHU {
 
     // The head unit; needs the bundled head-unit certificate + key (aa/HeadUnitIdentity).
     @Volatile private var own: dev.hatak.carplayprobe.aa.AapHeadUnit? = null
-    @Volatile private var ownDump: java.io.OutputStream? = null   // desk tests: raw AA video
-    private var ownDumped = 0L
     val usingOwnHeadUnit get() = own != null
     /** Video rate asked of Android Auto and used by our CarPlay encoder in AA mode: 30 (default) or 60.
      *  60 only costs anything while the picture moves (AA sends frames on change). Main screen "Smooth motion"; DebugActivity `--ei aafps 60`. */
@@ -38,12 +36,10 @@ object AndroidAutoHU {
     fun dropOwnSession() { own?.dropConnection() }
     private val ownEvents = object : dev.hatak.carplayprobe.aa.AapHeadUnit.Events {
         override fun status(code: Int) {
-            if (code == 8) ownDump?.let { d -> runCatching { d.close() }; ownDump = null }   // desk dump: one session
             onStatus(code)
         }
         override fun videoInit(w: Int, h: Int, marginX: Int, marginY: Int) = onVideoInit(w, h, marginX, marginY)
         override fun video(annexB: ByteArray) {
-            ownDump?.let { d -> runCatching { d.write(annexB); ownDumped += annexB.size; if (ownDumped > (40 shl 20)) { d.close(); ownDump = null } } }
             onVideo(0, annexB)
         }
         override fun audioInit(type: Int, rate: Int, ch: Int, bits: Int) = onAudioInit(type, rate, ch, bits)
@@ -53,15 +49,13 @@ object AndroidAutoHU {
         override fun mediaStatus(state: Int) = onMediaStatus(state, 0, 0, 0)
     }
 
-    @Synchronized fun start(ctx: Context, width: Int, height: Int, fps: Int = 30, dpi: Int = 160, dumpVideo: Boolean = false): Boolean {
+    @Synchronized fun start(ctx: Context, width: Int, height: Int, fps: Int = 30, dpi: Int = 160): Boolean {
         if (own != null) return true
         val identity = dev.hatak.carplayprobe.aa.HeadUnitStore.load(ctx)
         if (identity == null) {
-            LogBus.log("aa: no head-unit certificate imported — Android Auto can't start (main screen: Head-unit certificate > Import)")
+            Unit
             return false
         }
-        LogBus.log("aa: our own head unit ${width}x$height@$fps dpi $dpi")
-        if (dumpVideo && BuildConfig.DEBUG) ownDump = ctx.getExternalFilesDir(null)?.let { java.io.BufferedOutputStream(java.io.FileOutputStream(java.io.File(it, "aa.h264")), 256 * 1024) }
         own = dev.hatak.carplayprobe.aa.AapHeadUnit(identity, width, height, fps, dpi, ownEvents).also { it.start() }
         started = true
         return true
@@ -72,11 +66,10 @@ object AndroidAutoHU {
      *  unit used to be cleaned only by the process dying; now a session can end without that. */
     @Synchronized fun stop() {
         if (own == null && !started) return
-        LogBus.log("aa: stopping our head unit")
+        Unit
         runCatching { own?.stop() }; own = null
         runCatching { CarMic.stop() }
         tracks.values.forEach { runCatching { it.stop(); it.release() } }; tracks.clear()
-        runCatching { ownDump?.close() }; ownDump = null
         status = 0; inputOpen = false; started = false
     }
 
@@ -102,7 +95,7 @@ object AndroidAutoHU {
     @Volatile private var inputOpen = false
     private fun inputOk(): Boolean {
         if (inputOpen) return true
-        if (inputDropped++ % 20 == 0) LogBus.log("aa: input ignored, Android Auto session not up (status $status)")
+        if (inputDropped++ % 20 == 0) Unit
         return false
     }
     private var inputDropped = 0
@@ -118,12 +111,12 @@ object AndroidAutoHU {
         status = code
         when (code) { 4, 17 -> inputOpen = true; 5, 8 -> inputOpen = false }
         val what = when (code) { 3 -> "starting"; 4 -> "connected"; 5 -> "failed"; 8 -> "removed"; 9 -> "phone connected"; 17 -> "video ready"; else -> "" }
-        LogBus.log("aa: status $code $what")
+        Unit
     }
     @JvmStatic fun onVideoInit(w: Int, h: Int, mx: Int, my: Int) {
         videoWidth = w; videoHeight = h; marginX = mx; marginY = my
         videoListener?.invoke(w, h, mx, my)
-        LogBus.log("aa: video ${w}x$h (margins $mx,$my)")
+        Unit
     }
     @JvmStatic fun onVideo(type: Int, data: ByteArray) { videoSink?.invoke(data) }
     // Android Auto sends its audio to the head unit (us) instead of playing it on the phone. Until the
@@ -145,16 +138,15 @@ object AndroidAutoHU {
 
     // Events run on the head unit's threads: every body is guarded so one failure can't end the session.
     @JvmStatic fun onAudioInit(type: Int, rate: Int, ch: Int, bits: Int) {
-        try { audioInit(type, rate, ch, bits) } catch (e: Throwable) { LogBus.log("aa: audio init $type failed: $e") }
+        try { audioInit(type, rate, ch, bits) } catch (e: Throwable) { Unit }
     }
     private fun audioInit(type: Int, rate: Int, ch: Int, bits: Int) {
-        if (rate <= 0 || ch <= 0 || bits <= 0) { LogBus.log("aa: ignoring audio stream $type with $rate Hz x$ch $bits-bit"); return }
+        if (rate <= 0 || ch <= 0 || bits <= 0) { Unit; return }
         if (type != 0) { openVoice.add(type); voiceInitsSinceMicClose++ }
         streamRates[type] = rate
         streamChannels[type] = ch
         pacers[type] = Pacer(rate, ch * (bits / 8))
-        LogBus.log("aa: audio stream ${if (type == 0) "media" else "type $type"} $rate Hz x$ch $bits-bit -> " +
-            if (phonePlayback) "phone speaker" else "car")
+        Unit
         tracks.remove(type)?.let { runCatching { it.stop(); it.release() } }
         if (!phonePlayback) return
         try {
@@ -178,22 +170,22 @@ object AndroidAutoHU {
             t.play()
             tracks[type] = t
         } catch (e: Throwable) {
-            LogBus.log("aa: can't play audio stream $type on the phone: $e")
+            Unit
         }
     }
     @JvmStatic fun onAudio(type: Int, pcm: ByteArray) {
-        try { audio(type, pcm) } catch (e: Throwable) { if (audioWarned.add(type + 200)) LogBus.log("aa: audio on stream $type failed: $e") }
+        try { audio(type, pcm) } catch (e: Throwable) { if (audioWarned.add(type + 200)) Unit }
     }
     private fun audio(type: Int, pcm: ByteArray) {
         if (phonePlayback) {
             val t = tracks[type]
-            if (t == null) { if (audioWarned.add(type)) LogBus.log("aa: audio for stream $type but no player for it"); return }
+            if (t == null) { if (audioWarned.add(type)) Unit; return }
             val rc = runCatching { t.write(pcm, 0, pcm.size) }.getOrElse { -1000 }   // blocking: paces AA
-            if (rc < 0 && audioWarned.add(type + 100)) LogBus.log("aa: phone player write failed rc=$rc (stream $type)")
-            if (audioFirst.add(type)) LogBus.log("aa: first audio on stream $type: ${pcm.size} B -> phone player rc=$rc, state ${t.playState}")
+            if (rc < 0 && audioWarned.add(type + 100)) Unit
+            if (audioFirst.add(type)) Unit
         } else {
             pacers[type]?.hold(pcm.size)
-            if (audioFirst.add(type)) LogBus.log("aa: first audio on stream $type: ${pcm.size} B -> car (paced in real time)")
+            if (audioFirst.add(type)) Unit
         }
         // To the car: music (type 0), and Assistant replies / navigation prompts (other types, mono) —
         // voice takes the car stream while it plays (AA ducks or pauses its music then anyway). Not while
@@ -310,7 +302,7 @@ object AndroidAutoHU {
                 repeat(2) {
                     if (backlog.isNotEmpty() && send(backlog.first().second, voice = true) == 0) {
                         backlog.removeFirst()
-                        if (backlog.isEmpty()) LogBus.log("aa: held audio delivered to the car")
+                        if (backlog.isEmpty()) Unit
                     }
                 }
             } else if (!CarMic.running && outRate != 0 && now >= playEndNs) {
@@ -325,7 +317,7 @@ object AndroidAutoHU {
                 while (n < 3 && System.nanoTime() >= playEndNs) {
                     if (send(silence) != 0) break
                     n++
-                    if (fills++ % 3000 == 0L) LogBus.log("aa: car stream ran dry — filling silence (${fills} blocks so far)")
+                    if (fills++ % 3000 == 0L) Unit
                 }
             }
         }
@@ -334,7 +326,7 @@ object AndroidAutoHU {
             if (outRate == 0) {
                 outRate = AudioCapture.nativeAudioRate()
                 block = ByteArray(outRate / 100 * 4)
-                LogBus.log("aa: forwarding media to the car $inRate Hz -> $outRate Hz")
+                Unit
                 ensureTicker()   // keeps the stream fed through stalls (see tick())
             }
             val inFrames = pcm.size / 4
@@ -359,10 +351,10 @@ object AndroidAutoHU {
                         rc = send(block, voice = holdIfRefused)
                         if (rc != 0 && holdIfRefused) {
                             backlog.addLast(System.nanoTime() to block.copyOf()); ensureTicker()
-                            LogBus.log("aa: car stream not ready (rc=$rc) — holding the voice audio")
+                            Unit
                         }
                     }
-                    if (sent++ % 500 == 0L) LogBus.log("aa: media block $sent -> car rc=$rc" + if (rc != 0) " (not forwarded)" else "")
+                    if (sent++ % 500 == 0L) Unit
                     fill = 0
                 }
                 pos += step
@@ -430,10 +422,10 @@ object AndroidAutoHU {
             if (!resume) return@Thread
             Thread.sleep(2_000)
             if (mediaStatus != 2 && !CarMic.running) {
-                LogBus.log("aa: Assistant done, AA didn't resume its music — resuming it (media key PLAY)")
+                Unit
                 key(android.view.KeyEvent.KEYCODE_MEDIA_PLAY, true)
                 key(android.view.KeyEvent.KEYCODE_MEDIA_PLAY, false)
-            } else LogBus.log("aa: Assistant done — music ${if (mediaStatus == 2) "resumed by Android Auto" else "left paused"}")
+            } else Unit
         }, "aa-resume").start()
     }
 
@@ -443,10 +435,10 @@ object AndroidAutoHU {
 
     fun voiceButton() {
         val now = android.os.SystemClock.elapsedRealtime()
-        if (now - lastVoiceButtonMs < 2500) { LogBus.log("aa: car voice button again within 2.5 s — ignored (repeat)"); return }
+        if (now - lastVoiceButtonMs < 2500) { Unit; return }
         lastVoiceButtonMs = now
         assistantStarting()
-        LogBus.log("aa: car voice button -> Android Auto Assistant (KEYCODE_SEARCH) + the car's mic")
+        Unit
         CarMic.start()   // start the car's mic stream now; AA opens its mic ~0.4 s later
         key(android.view.KeyEvent.KEYCODE_SEARCH, true)
         key(android.view.KeyEvent.KEYCODE_SEARCH, false)
@@ -456,7 +448,7 @@ object AndroidAutoHU {
         Thread({
             Thread.sleep(5_000)
             if (micOpens == opensBefore && CarMic.running) {
-                LogBus.log("aa: Android Auto didn't open its mic within 5 s — stopping the car mic, back to music")
+                Unit
                 CarMic.stop(); inEpisode = false
             }
         }, "aa-voice-watchdog").start()
@@ -467,14 +459,14 @@ object AndroidAutoHU {
     @Volatile private var micOpen = false
     @Volatile private var micOpens = 0   // mic_init count (watchdog / follow-up checks)
     @JvmStatic fun onMic(open: Int, rate: Int, ch: Int, bits: Int) {
-        try { mic(open, rate, ch, bits) } catch (e: Throwable) { LogBus.log("aa: mic ${if (open != 0) "open" else "close"} failed: $e") }
+        try { mic(open, rate, ch, bits) } catch (e: Throwable) { Unit }
     }
     private fun mic(open: Int, rate: Int, ch: Int, bits: Int) {
-        if (open == 0) { micOpen = false; LogBus.log("aa: mic closed by Android Auto"); CarMic.stop(); assistantFinished(); return }
+        if (open == 0) { micOpen = false; Unit; CarMic.stop(); assistantFinished(); return }
         micOpen = true
         val myOpen = ++micOpens
         assistantStarting()
-        LogBus.log("aa: mic opened by Android Auto ($rate Hz x$ch $bits-bit) -> feeding the car's mic")
+        Unit
         if (rate > 0) CarMic.outRate = rate
         if (!CarMic.running && (voiceStreamActive || toCar.msUntilVoicePlayedOut() > 0)) {
             // A follow-up question while the reply still plays: starting the car mic now would tear the music
@@ -485,7 +477,7 @@ object AndroidAutoHU {
                 val until = android.os.SystemClock.elapsedRealtime() + 4_000
                 while (voiceStreamActive && android.os.SystemClock.elapsedRealtime() < until) Thread.sleep(50)
                 val wait = toCar.msUntilVoicePlayedOut()
-                if (wait > 0) { LogBus.log("aa: follow-up — car mic in $wait ms, once the car has played the reply"); Thread.sleep(wait) }
+                if (wait > 0) { Unit; Thread.sleep(wait) }
                 if (micOpen && micOpens == myOpen) CarMic.start()   // AA may have closed the mic meanwhile
             }, "car-mic-followup").start()
         } else CarMic.start()

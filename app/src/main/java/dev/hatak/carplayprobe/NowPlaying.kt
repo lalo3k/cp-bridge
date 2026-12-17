@@ -43,7 +43,7 @@ object NowPlaying {
         for (i in tries) {
             if (runCatching { ctx.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess) return
         }
-        LogBus.log("nowplaying: couldn't open notification access settings")
+        Unit
     }
 
     /** Follow the phone's media and report every change (and the current state at once). Any thread. */
@@ -54,7 +54,7 @@ object NowPlaying {
             this.app = app
             this.onChange = onChange
             if (!hasAccess(app)) {
-                LogBus.log("nowplaying: no notification access, the car gets no track info")
+                Unit
                 return@post
             }
             val m = app.getSystemService(MediaSessionManager::class.java)
@@ -64,7 +64,7 @@ object NowPlaying {
                 manager = m
                 pick(m.getActiveSessions(me))
             } catch (e: SecurityException) {
-                LogBus.log("nowplaying: media sessions not readable: ${e.message}")
+                Unit
             }
         }
     }
@@ -89,7 +89,7 @@ object NowPlaying {
             controller?.unregisterCallback(controllerCallback)
             controller = next
             next?.registerCallback(controllerCallback, main)
-            LogBus.log("nowplaying: following ${next?.packageName ?: "nothing"}")
+            Unit
         }
         report()
     }
@@ -116,7 +116,7 @@ object NowPlaying {
         }
         if (prev == null && t == null && lastAt != 0L) return
         last = t; lastAt = SystemClock.elapsedRealtime()
-        LogBus.log("nowplaying: ${t?.let { "'${it.title}' by '${it.artist}' status ${it.status} at ${it.elapsedMs / 1000}s" } ?: "nothing playing"}")
+        Unit
         onChange?.invoke(t)
     }
 

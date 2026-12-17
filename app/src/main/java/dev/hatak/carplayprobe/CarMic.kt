@@ -25,7 +25,7 @@ object CarMic {
     @Volatile var formatNote = ""; private set
     @Volatile var outRate = 16_000          // Android Auto's mic rate (mic_init)
 
-    private fun log(m: String) = LogBus.log("carmic: $m")
+    private fun log(m: String) = Unit
 
     // start/stop come from the AA callback thread and the CarPlay callback thread — never interleave them.
     @Volatile private var gen = 0   // one loop per start: a slow old loop (join timed out) stops itself

@@ -60,15 +60,15 @@ object AaCert {
     /** Paste handler: decode the token and install the Android Auto head-unit certificate it carries. */
     fun add(ctx: Context, pasted: String): AddOutcome {
         val pem = decode(pasted) ?: run {
-            LogBus.log("aa-cert: not a valid Android Auto token")
+            Unit
             return AddOutcome.BAD_TOKEN
         }
         return runCatching {
             val id = dev.hatak.carplayprobe.aa.HeadUnitStore.install(ctx, listOf(pem))
-            LogBus.log("aa-cert: Android Auto head-unit certificate installed: ${id.describe()}")
+            Unit
             AddOutcome.INSTALLED
         }.getOrElse {
-            LogBus.log("aa-cert: certificate from the token is unusable: ${it.message}")
+            Unit
             AddOutcome.BAD_TOKEN
         }
     }

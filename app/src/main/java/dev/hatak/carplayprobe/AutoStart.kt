@@ -34,14 +34,14 @@ object AutoStart {
      *  Reuses the proven auto-start path (via [ProbeService.ACTION_AUTO_START] -> MainActivity). */
     fun trigger(ctx: Context) {
         if (!enabled(ctx)) return
-        if (CarStatus.serverRunning) { LogBus.log("autostart: a session is already running — ignoring"); return }
+        if (CarStatus.serverRunning) { Unit; return }
         val now = android.os.SystemClock.elapsedRealtime()
         if (now - lastTriggerMs < 15_000) return   // one start per connect (the car may reconnect a few times)
         lastTriggerMs = now
-        LogBus.log("autostart: car connected — starting a session (no toggle; press Start if nothing appears)")
+        Unit
         runCatching {
             ContextCompat.startForegroundService(ctx, Intent(ctx, ProbeService::class.java)
                 .setAction(ProbeService.ACTION_AUTO_START))
-        }.onFailure { LogBus.log("autostart: couldn't start from the background (${it.message}) — open the app and press Start") }
+        }.onFailure { Unit }
     }
 }

@@ -52,7 +52,7 @@ if(CP_ENGINE_SRC)
         carplay/third_party/monocypher/monocypher-ed25519.c
         ${CP_LTM_SRC})
     target_include_directories(carplay_engine PRIVATE carplay ${FDK_INCLUDES})
-    target_compile_options(carplay_engine PRIVATE -O2 -Wall -Wno-unused-result -fvisibility=hidden)
+    target_compile_options(carplay_engine PRIVATE -O2 -Wall -Wno-unused-result -fvisibility=hidden -DCP_RELEASE)
     if(CP_HARDEN)
         # Tier 1: drop the giveaway log strings, map away source paths, gc unused code, strip the result.
         target_compile_options(carplay_engine PRIVATE

@@ -34,7 +34,7 @@ struct waiter {
 
 struct cp_rtsp {
     int      fd;
-    cp_rtsp_log_cb log; void *log_ctx;   // diagnostics (stderr if unset: in-process, stderr goes nowhere)
+    cp_rtsp_log_cb log; void *log_ctx;
     int      armed;
     uint8_t  tx_key[32], rx_key[32];
     uint64_t tx_ctr, rx_ctr;
@@ -131,7 +131,7 @@ void cp_rtsp_set_logger(cp_rtsp *r, cp_rtsp_log_cb cb, void *ctx) { if (r) { r->
 static void rlog(cp_rtsp *r, const char *fmt, ...) {
     char line[512];
     va_list ap; va_start(ap, fmt); vsnprintf(line, sizeof line, fmt, ap); va_end(ap);
-    if (r && r->log) r->log(r->log_ctx, line); else fprintf(stderr, "%s\n", line);
+    if (r && r->log) r->log(r->log_ctx, line);
 }
 
 void cp_rtsp_set_request_handler(cp_rtsp *r, cp_rtsp_request_cb cb, void *ctx) {

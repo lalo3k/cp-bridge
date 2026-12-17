@@ -1,6 +1,5 @@
 package dev.hatak.carplayprobe.aa
 
-import dev.hatak.carplayprobe.LogBus
 import java.io.BufferedInputStream
 import java.io.ByteArrayOutputStream
 import java.io.OutputStream
@@ -107,12 +106,12 @@ class AapHeadUnit(
             conn = c
             if (stopped) { c.close() }
             try { c.run() } catch (e: Exception) {
-                if (!stopped) LogBus.log("aap: session ended: $e" + (e.cause?.let { " / cause $it" } ?: ""))
+                if (!stopped) Unit
             }
             c.teardown()
             conn = null
             ev.status(8)
-            LogBus.log("aap: Android Auto session over ($videoFrames video frames so far)")
+            Unit
             if (!stopped) Thread.sleep(RECONNECT_MS)
         }
     }
@@ -124,8 +123,7 @@ class AapHeadUnit(
     private fun connect(attempt: Int): Socket? = try {
         Socket().apply { tcpNoDelay = true; connect(InetSocketAddress("127.0.0.1", 5277), 1500) }
     } catch (_: Exception) {
-        if (attempt == 1 || attempt % 10 == 0) LogBus.log("aap: Android Auto head unit server not reachable on 127.0.0.1:5277 " +
-            "(Android Auto > developer settings > Start head unit server) — retrying")
+        if (attempt == 1 || attempt % 10 == 0) Unit
         Thread.sleep(RECONNECT_MS)
         null
     }
@@ -172,7 +170,7 @@ class AapHeadUnit(
             s.soTimeout = SILENT_MS.toInt()   // until TLS is up (then the pinger watches for silence)
             writer = thread(name = "aap-writer", isDaemon = true) { writeLoop() }
             for (ch in AUDIO_CONFIG.keys) audio[ch] = Worker("aap-audio$ch", 64)
-            LogBus.log("aap: connected to Android Auto; head unit ${width}x$height@$fps dpi $dpi -> AA ${res.second}x${res.third} margins $marginX,$marginY")
+            Unit
             sendPlain(CH_CONTROL, VERSION_REQUEST, byteArrayOf(0, 1, 0, 1))
             while (alive && !closing) {
                 val f = AapFrame.read(inp)
@@ -191,7 +189,7 @@ class AapHeadUnit(
                 // a failed version exchange or TLS handshake does: there is no session to keep.
                 try { onMessage(f.channel, id, m) } catch (e: Exception) {
                     if (!encrypted) throw e
-                    if (bad++ < 10) LogBus.log("aap: ch${f.channel} msg 0x%04x (%d B) failed: %s".format(id, m.size, e))
+                    if (bad++ < 10) Unit
                 }
             }
         }
@@ -215,7 +213,7 @@ class AapHeadUnit(
 
         private fun onMessage(ch: Int, id: Int, m: ByteArray) {
             if (id == CHANNEL_OPEN_REQUEST) {   // any channel: open it
-                LogBus.log("aap: channel $ch open (priority ${proto(m).long(1)})")
+                Unit
                 send(ch, CHANNEL_OPEN_RESPONSE, ProtoWriter().int(1, 0), control = true)
                 return
             }
@@ -227,7 +225,7 @@ class AapHeadUnit(
                 CH_INPUT -> if (id == KEY_BINDING_REQUEST) send(CH_INPUT, KEY_BINDING_RESPONSE, ProtoWriter().int(1, 0))
                 CH_SENSOR -> if (id == SENSOR_REQUEST) onSensorRequest(proto(m))
                 CH_PLAYBACK -> if (id == PLAYBACK_STATUS) proto(m).let { if (it.has(1)) ev.mediaStatus(it.int(1)) }
-                else -> LogBus.log("aap: ch$ch msg 0x%04x (%d B) ignored".format(id, m.size))
+                else -> Unit
             }
         }
         private fun proto(m: ByteArray) = Proto.parse(m, 2, m.size - 2)
@@ -239,9 +237,9 @@ class AapHeadUnit(
             when (id) {
                 VERSION_RESPONSE -> {
                     val st = if (m.size >= 8) AapFrame.u16(m, 6) else 0xFFFF
-                    LogBus.log("aap: phone speaks AAP ${if (m.size >= 6) "${AapFrame.u16(m, 2)}.${AapFrame.u16(m, 4)}" else "?"}, status $st")
+                    Unit
                     if (st != 0) throw IllegalStateException("version mismatch")
-                    LogBus.log("aap: TLS as ${identity.describe()}")
+                    Unit
                     val t = AapTls(identity); tls = t
                     sendPlain(CH_CONTROL, SSL_HANDSHAKE, t.handshakeStep(ByteArray(0)))
                 }
@@ -250,7 +248,7 @@ class AapHeadUnit(
                     val reply = t.handshakeStep(body(m))
                     if (reply.isNotEmpty()) sendPlain(CH_CONTROL, SSL_HANDSHAKE, reply)
                     if (t.handshakeDone && !encrypted) {
-                        LogBus.log("aap: TLS up (${t.protocol} ${t.cipherSuite}) — the phone accepted our head-unit certificate")
+                        Unit
                         // Queued before anything encrypted can be: encrypted gates every other sender.
                         sendPlain(CH_CONTROL, AUTH_COMPLETE, ProtoWriter().int(1, 0).toByteArray())
                         encrypted = true
@@ -261,7 +259,7 @@ class AapHeadUnit(
                 }
                 SERVICE_DISCOVERY_REQUEST -> {
                     val p = proto(m)
-                    LogBus.log("aap: service discovery from '${p.string(4)}' / '${p.string(5)}'")
+                    Unit
                     send(CH_CONTROL, SERVICE_DISCOVERY_RESPONSE, serviceDiscovery())
                 }
                 PING_REQUEST -> sendPlain(CH_CONTROL, PING_RESPONSE, ProtoWriter().int(1, proto(m).long(1)).toByteArray())
@@ -269,17 +267,17 @@ class AapHeadUnit(
                 AUDIO_FOCUS_REQUEST -> {
                     val type = proto(m).int(1)
                     val state = if (type == 4) 3 else 1   // RELEASE -> LOSS, anything else -> GAIN
-                    LogBus.log("aap: audio focus request $type -> $state")
+                    Unit
                     send(CH_CONTROL, AUDIO_FOCUS_RESPONSE, ProtoWriter().int(1, state))
                 }
                 NAV_FOCUS_REQUEST -> send(CH_CONTROL, NAV_FOCUS_RESPONSE, ProtoWriter().int(1, 2))
-                VOICE_SESSION -> LogBus.log("aap: voice session ${if (proto(m).int(1) == 1) "start" else "end"}")
+                VOICE_SESSION -> Unit
                 SHUTDOWN_REQUEST -> {
-                    LogBus.log("aap: phone ends the session (reason ${proto(m).int(1)})")
+                    Unit
                     send(CH_CONTROL, SHUTDOWN_RESPONSE, ProtoWriter())
                     closing = true   // the writer sends the response, then teardown closes
                 }
-                else -> LogBus.log("aap: control msg 0x%04x (%d B) ignored".format(id, m.size))
+                else -> Unit
             }
         }
 
@@ -319,21 +317,21 @@ class AapHeadUnit(
         private fun onVideo(id: Int, m: ByteArray) {
             when (id) {
                 AV_SETUP_REQUEST -> {
-                    LogBus.log("aap: video setup (codec ${proto(m).int(1)})")
+                    Unit
                     setupResponse(CH_VIDEO); videoFocus()
                     ev.videoInit(res.second, res.third, marginX, marginY)
                 }
-                AV_START -> { sessions[CH_VIDEO] = proto(m).int(1); LogBus.log("aap: video start, session ${sessions[CH_VIDEO]}") }
-                AV_STOP -> LogBus.log("aap: video stop")
+                AV_START -> { sessions[CH_VIDEO] = proto(m).int(1); Unit }
+                AV_STOP -> Unit
                 VIDEO_FOCUS_REQUEST -> videoFocus()
                 MEDIA_CODEC_CONFIG -> { ev.video(body(m)); ack(CH_VIDEO, sessions[CH_VIDEO] ?: 0) }
                 MEDIA_DATA -> {
                     media(m)?.let { ev.video(it) }
                     videoFrames++
-                    if (++frames == 1) { ev.status(17); LogBus.log("aap: first video frame (${m.size - 10} B)") }
+                    if (++frames == 1) { ev.status(17); Unit }
                     ack(CH_VIDEO, sessions[CH_VIDEO] ?: 0)
                 }
-                else -> LogBus.log("aap: video msg 0x%04x ignored".format(id))
+                else -> Unit
             }
         }
 
@@ -356,7 +354,7 @@ class AapHeadUnit(
                     if (!w.post { pcm?.let { ev.audio(type, it) }; ack(ch, session) }) ack(ch, session)   // worker jammed: keep AA going
                 }
                 MEDIA_CODEC_CONFIG -> ack(ch, sessions[ch] ?: 0)
-                else -> LogBus.log("aap: audio ch$ch msg 0x%04x ignored".format(id))
+                else -> Unit
             }
         }
 
@@ -370,14 +368,14 @@ class AapHeadUnit(
                     micEvents.post { micDelivered = open; ev.mic(open, MIC_RATE, 1, 16) }   // CarMic start/stop can block
                 }
                 AV_ACK -> {}
-                else -> LogBus.log("aap: mic msg 0x%04x ignored".format(id))
+                else -> Unit
             }
         }
 
         private var micDropped = 0
         fun micPush(pcm: ByteArray, len: Int) {
             if (!micOpen || !encrypted || !alive || len <= 0) return
-            if (outQ.size > MIC_QUEUE_MAX) { if (micDropped++ % 50 == 0) LogBus.log("aap: send queue full — dropping mic audio ($micDropped)"); return }
+            if (outQ.size > MIC_QUEUE_MAX) { if (micDropped++ % 50 == 0) Unit; return }
             val ts = System.nanoTime() / 1000
             val b = ByteArray(8 + len)
             for (i in 0 until 8) b[i] = (ts ushr (56 - 8 * i)).toByte()
@@ -393,7 +391,7 @@ class AapHeadUnit(
             when (type) {
                 SENSOR_DRIVING_STATUS -> send(CH_SENSOR, SENSOR_BATCH, ProtoWriter().msg(13) { int(1, 0) })   // unrestricted
                 SENSOR_NIGHT -> sendNight()
-                else -> LogBus.log("aap: sensor $type requested (not provided)")
+                else -> Unit
             }
         }
         fun sendNight() { if (encrypted) send(CH_SENSOR, SENSOR_BATCH, ProtoWriter().msg(10) { bool(1, night) }) }
@@ -401,7 +399,7 @@ class AapHeadUnit(
         fun input(build: ProtoWriter.() -> Unit) {
             if (!encrypted || !alive) return
             val m = ProtoWriter().int(1, System.currentTimeMillis() * 1000).apply(build)
-            if (LogBus.enabled && inputsLogged++ < 20) LogBus.log("aap: input report ${m.toByteArray().joinToString(" ") { "%02x".format(it) }}")
+            if (false && inputsLogged++ < 20) Unit
             send(CH_INPUT, INPUT_REPORT, m)
         }
 
@@ -413,7 +411,7 @@ class AapHeadUnit(
                 Thread.sleep(PING_MS)
                 if (!alive) return
                 if (System.currentTimeMillis() - lastRx > SILENT_MS) {
-                    LogBus.log("aap: nothing from Android Auto for ${SILENT_MS / 1000} s — dropping the session")
+                    Unit
                     close(); return
                 }
                 sendPlain(CH_CONTROL, PING_REQUEST, ProtoWriter().int(1, System.nanoTime() / 1000).toByteArray())
@@ -428,7 +426,7 @@ class AapHeadUnit(
                     if (m.plain) writePlain(m) else writeEncrypted(m)
                 }
             } catch (e: Exception) {
-                if (alive) LogBus.log("aap: send failed: $e — closing the session")
+                if (alive) Unit
                 close()
             }
         }
@@ -465,7 +463,7 @@ class AapHeadUnit(
         private val t = thread(name = name, isDaemon = true) {
             while (on) {
                 val task = try { q.poll(500, TimeUnit.MILLISECONDS) } catch (_: InterruptedException) { null } ?: continue
-                try { task() } catch (e: Exception) { LogBus.log("aap: $name task failed: $e") }
+                try { task() } catch (e: Exception) { Unit }
             }
         }
         fun post(task: () -> Unit): Boolean = on && q.offer(task)

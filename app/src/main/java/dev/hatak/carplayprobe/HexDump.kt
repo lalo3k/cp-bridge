@@ -2,7 +2,7 @@ package dev.hatak.carplayprobe
 
 object HexDump {
     fun lines(data: ByteArray, length: Int, baseOffset: Long = 0): List<String> {
-        if (!LogBus.enabled) return emptyList()   // release: nothing is logged, skip the formatting
+        if (!false) return emptyList()   // release: nothing is logged, skip the formatting
         val result = ArrayList<String>()
         var pos = 0
         while (pos < length) {

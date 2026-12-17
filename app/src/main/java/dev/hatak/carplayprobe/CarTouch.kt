@@ -41,7 +41,7 @@ object CarTouch {
             AndroidAutoHU.voiceButton()   // Assistant inside the projection, not a phone app
             return
         }
-        LogBus.log("$TAG: car voice button -> opening the phone's assistant")
+        Unit
         android.os.Handler(android.os.Looper.getMainLooper()).post { MirrorTouchService.launchAssistant() }
     }
 
@@ -54,7 +54,7 @@ object CarTouch {
      */
     @JvmStatic
     fun onRequestUI(url: String, carOwnsScreen: Boolean = false) {
-        LogBus.log("$TAG: car requestUI '$url'" + if (carOwnsScreen) " while the car has the screen" else "")
+        Unit
         val h = AudioCapture.engineHandle
         if (url.startsWith("nowplaying")) {
             // The driver picked CarPlay as the audio source in the car's media menu (e.g. coming back from
@@ -67,7 +67,7 @@ object CarTouch {
             // No URL: the driver chose CarPlay in the car's menu. It used to count as a phone-button press,
             // and after a pause PhoneButton adds one for the press the car swallows -> 2 = next track every
             // time CarPlay was reopened (car test 2026-10-29). Show our UI instead, as an iPhone does.
-            if (h != 0L) LogBus.log("$TAG: car chose CarPlay -> taking the screen ${NativeEngine.takeScreen(h)}")
+            if (h != 0L) Unit
             return
         }
         if (url.startsWith("mobilephone")) PhoneButton.press()
@@ -87,12 +87,12 @@ object CarTouch {
     @JvmStatic
     fun onCarAudioOwner(carOwns: Boolean) {
         carHasAudio = carOwns
-        LogBus.log("$TAG: main audio -> " + if (carOwns) "the car (its own source)" else "the phone")
+        Unit
         if (carOwns) {
             carTookAudioAt = android.os.SystemClock.uptimeMillis()
             android.os.Handler(android.os.Looper.getMainLooper()).post { sendMediaKey(android.view.KeyEvent.KEYCODE_MEDIA_PAUSE) }
             val h = AudioCapture.engineHandle
-            if (h != 0L) LogBus.log("$TAG: handing main audio to the car -> ${NativeEngine.releaseAudio(h)}")
+            if (h != 0L) Unit
         }
     }
 
@@ -102,7 +102,7 @@ object CarTouch {
         val h = AudioCapture.engineHandle
         if (h == 0L) return false
         val rc = NativeEngine.takeAudio(h)
-        LogBus.log("$TAG: $why -> claiming main audio: $rc")
+        Unit
         if (rc == 0) carHasAudio = false
         return rc == 0
     }
@@ -120,7 +120,7 @@ object CarTouch {
         // Right after the car took audio (its fallback to the radio also toggles, 20:11:09), the toggle
         // belongs to that switch: we already paused, so drop it rather than resume under the radio.
         if (android.os.SystemClock.uptimeMillis() - carTookAudioAt < 1500) {
-            LogBus.log("$TAG: car play/pause right after it took main audio -> ignored (already paused)")
+            Unit
             return true
         }
         if (takeAudioBack("car play/pause while on its own source")) sendMediaKey(android.view.KeyEvent.KEYCODE_MEDIA_PLAY)
@@ -135,12 +135,12 @@ object CarTouch {
             // End of a drive (the car left): pause and keep the Bluetooth listener up for the next drive
             // instead of killing the process. Our own engine tears down cleanly (the old box library didn't,
             // which is why this used to force a fresh process). A short delay lets the engine settle.
-            LogBus.log("session: car session ended — pausing, ready for the next drive")
+            Unit
             CarStatus.set("Car disconnected — waiting for the next drive")
             android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ svc.pauseSession() }, 300)
         } else {
             // Stopped by the user (long-press Stop), or no running service: just release the components.
-            LogBus.log("session: ended (stopped) — cleaning up")
+            Unit
             AppRestart.afterSessionCleanup()
         }
     }
@@ -148,7 +148,7 @@ object CarTouch {
     @JvmStatic
     fun onHidDevice(uuid: String, name: String, descriptor: ByteArray, displayUuid: String) {
         val (fields, usesIds) = try { parseDescriptor(descriptor) } catch (e: Throwable) {
-            LogBus.log("$TAG: descriptor parse failed for '$name': $e"); Pair(emptyList<Field>(), false)
+            Unit; Pair(emptyList<Field>(), false)
         }
         val dev = Device(uuid, name, fields, usesIds)
         devices[uuid] = dev
@@ -156,10 +156,9 @@ object CarTouch {
         lines.add("$TAG: HID device '$name' uuid=$uuid display=$displayUuid desc=${descriptor.size}B pointer=${dev.isPointer} reportIds=$usesIds")
         HexDump.lines(descriptor, descriptor.size).forEach { lines.add("$TAG:   desc $it") }
         fields.take(24).forEach { lines.add("$TAG:   field $it") }
-        LogBus.logLines(lines)
+        Unit
     }
 
-    // Screen-lag diagnostics (debug builds): touch reports per second as Kotlin receives them, and the largest
     // gap — compare with the engine's own "lag: ... touch" line to see whether bursts come from the car or us.
     private var touchStatN = 0; private var touchStatGap = 0L; private var touchStatLast = 0L; private var touchStatAt = 0L
     private fun touchStats() {
@@ -169,7 +168,7 @@ object CarTouch {
         touchStatLast = now; touchStatN++
         if (touchStatAt == 0L) touchStatAt = now
         if (now - touchStatAt >= 1_000_000_000L) {
-            LogBus.log("touch lag: $touchStatN reports in the last ${(now - touchStatAt) / 1_000_000} ms, max gap $touchStatGap ms")
+            Unit
             touchStatAt = now; touchStatN = 0; touchStatGap = 0
         }
     }
@@ -179,15 +178,14 @@ object CarTouch {
         touchStats()
         reportCount++
         val known = devices[uuid]
-        LogBus.hid(known?.name ?: "?", uuid, report)
+        Unit
         if (known != null && !known.isPointer) { onButtons(known, report); return }   // media keys, phone keys, ...
         val dev = known ?: devices.values.firstOrNull { it.isPointer }
         val decoded = if (dev != null && dev.isPointer) decode(dev, report) else fallbackDecode(report)
         val transition = decoded != null && decoded.first != wasDown
-        if (LogBus.enabled && (reportCount <= 30 || reportCount % 50 == 0 || transition)) {
+        if (false && (reportCount <= 30 || reportCount % 50 == 0 || transition)) {
             val hex = report.joinToString(" ") { "%02x".format(it.toInt() and 0xff) }
-            LogBus.log("$TAG: report #$reportCount uuid=$uuid [$hex] -> ${decoded ?: "undecoded"}" +
-                (if (dev == null) " (no registered device: fallback layout)" else ""))
+            Unit
         }
         decoded ?: return
         val (down, nx, ny) = decoded
@@ -232,7 +230,7 @@ object CarTouch {
 
     private fun onButtons(dev: Device, r: ByteArray) {
         val hexRaw = r.joinToString(" ") { "%02x".format(it.toInt() and 0xff) }
-        if (lastRaw.put(dev.uuid, hexRaw) != hexRaw && rawLogged++ < 400) LogBus.log("$TAG: '${dev.name}' report [$hexRaw]")
+        if (lastRaw.put(dev.uuid, hexRaw) != hexRaw && rawLogged++ < 400) Unit
         if (dev.fields.any { it.page == 0x01 && it.usage == 0x38 }) onKnob(dev, r)
         val pressed = ArrayList<String>()
         for (f in dev.fields) {
@@ -251,7 +249,7 @@ object CarTouch {
             if (keyCode != null) {
                 val now = android.os.SystemClock.uptimeMillis()
                 if (keyCode == lastKey && now - lastKeyAt < KEY_REPEAT_MS) {
-                    LogBus.log("$TAG: repeat of ${android.view.KeyEvent.keyCodeToString(keyCode)} ${now - lastKeyAt} ms later — dropped")
+                    Unit
                 } else if (keyCode != android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE || !onCarPlayPauseWhileCarHasAudio()) {
                     sendMediaKey(keyCode)
                 }
@@ -261,15 +259,15 @@ object CarTouch {
                 ContentMode.get(ScreenEncoder.appContext) == ContentMode.ANDROID_AUTO) {   // AC Back -> Android Auto's back
                 AndroidAutoHU.key(android.view.KeyEvent.KEYCODE_BACK, true)
                 AndroidAutoHU.key(android.view.KeyEvent.KEYCODE_BACK, false)
-                LogBus.log("$TAG: car BACK -> Android Auto back")
+                Unit
             } else if (f.page == 0x0C && f.usage == 0x224) {   // AC Back (iDrive BACK) -> Android Back while mirroring
                 val ok = MirrorTouchService.instance?.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
-                LogBus.log("$TAG: car BACK -> Android back (${ok ?: "touch service off"})")
+                Unit
             }
         }
         if (pressed.isNotEmpty()) {
             val hex = r.joinToString(" ") { "%02x".format(it.toInt() and 0xff) }
-            LogBus.log("$TAG: '${dev.name}' pressed $pressed [$hex]")
+            Unit
         }
     }
 
@@ -286,13 +284,13 @@ object CarTouch {
         val turn = field(0x01, 0x38).toInt()
         if (turn != 0) {
             AndroidAutoHU.knob(turn)
-            LogBus.log("$TAG: knob turn $turn -> Android Auto rotary")
+            Unit
         }
         val press = field(0x09, 0x01) != 0L
         if (press != knobPressDown) {
             knobPressDown = press
             AndroidAutoHU.key(android.view.KeyEvent.KEYCODE_DPAD_CENTER, press)
-            if (press) LogBus.log("$TAG: knob press -> Android Auto select")
+            if (press) Unit
         }
         val x = field(0x01, 0x30).toInt(); val y = field(0x01, 0x31).toInt()
         val dir = when {
@@ -306,7 +304,7 @@ object CarTouch {
             if (tiltDir != 0) AndroidAutoHU.key(tiltDir, false)
             if (dir != 0) {
                 AndroidAutoHU.key(dir, true)
-                LogBus.log("$TAG: knob tilt x=$x y=$y -> Android Auto ${android.view.KeyEvent.keyCodeToString(dir)}")
+                Unit
             }
             tiltDir = dir
         }
@@ -318,7 +316,7 @@ object CarTouch {
         val am = ctx.getSystemService(android.content.Context.AUDIO_SERVICE) as android.media.AudioManager
         am.dispatchMediaKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, code))
         am.dispatchMediaKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_UP, code))
-        LogBus.log("$TAG: media key ${android.view.KeyEvent.keyCodeToString(code)}")
+        Unit
     }
 
     /** (down, normalized x, normalized y) for the first contact, or null. */

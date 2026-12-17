@@ -58,7 +58,7 @@ happy to help you get set up.
   CarPlay → Playing), and **Start / Stop**.
 - **Cards** — **Auto‑start**, the **Android Auto certificate** card (shows *Installed* once you've applied a
   token), and the **Phone panel** toggle.
-- **Status** — connection details and **Logs** (diagnostics for support).
+- **Status** — connection details.
 
 ---
 
@@ -256,12 +256,6 @@ will then start a session by itself when your car connects over Bluetooth.
 - **Connection drops out / picture freezes on a weak signal** — the app keeps the phone's screen on and its
   Wi‑Fi in high‑performance mode while connected, which helps. Keep the phone somewhere with a good signal to
   the car (on the dash, not buried in a pocket), and keep Wi‑Fi on.
-
-### Sending a log
-
-If someone's helping you with a problem, a log makes it much faster to find. Scroll to the **Logs** card at
-the bottom of the app, turn **Save diagnostic logs** on, reproduce the issue once, then tap **Send logs by
-email**. Logs stay on your phone until you send them, and never leave it on their own.
 
 **Still stuck?** Ask on the **[Discord](https://discord.gg/WJVFjbyq3j)** — include your car model and what
 step it fails at.

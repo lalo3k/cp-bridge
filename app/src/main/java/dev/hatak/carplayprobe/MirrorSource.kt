@@ -27,7 +27,7 @@ object MirrorSource {
 
     val ready: Boolean get() = projection != null
 
-    private fun log(m: String) = LogBus.log("mirror: $m")
+    private fun log(m: String) = Unit
 
     fun setProjection(mp: MediaProjection) {
         release()

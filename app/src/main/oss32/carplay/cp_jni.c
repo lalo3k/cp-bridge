@@ -12,8 +12,7 @@
 
 static JavaVM *g_vm;
 static jclass  g_cls;          // global ref to NativeEngine
-static jmethodID m_log, m_display, m_started, m_ended, m_command;
-static volatile int g_log = 1; // NativeEngine.nativeSetLog: release builds keep no log, so don't build lines
+static jmethodID m_display, m_started, m_ended, m_command;
 
 JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM *vm, void *reserved) {
     (void)reserved;
@@ -70,14 +69,6 @@ static jstring jstr(JNIEnv *e, const char *s) {
 
 // ---- engine callbacks -> Kotlin static methods ---------------------------------------------------
 
-static void cb_log(void *ctx, const char *line) {
-    (void)ctx; if (!g_cls || !m_log || !g_log) return;
-    JNIEnv *e = env_for_upcall(); if (!e) return;
-    jstring s = jstr(e, line); if (!s) return;
-    (*e)->CallStaticVoidMethod(e, g_cls, m_log, s);
-    clear_exc(e);
-    (*e)->DeleteLocalRef(e, s);
-}
 static void cb_display(void *ctx, int w, int h, const char *uuid) {
     (void)ctx; if (!g_cls || !m_display) return;
     JNIEnv *e = env_for_upcall(); if (!e) return;
@@ -122,7 +113,6 @@ static void cb_command(void *ctx, cp_command cmd, long arg0, const char *str, co
 JNIEXPORT jlong JNICALL NE(nativeCreate)(JNIEnv *env, jclass cls, jstring jdev, jstring jmodel) {
     if (!g_cls) {
         g_cls = (jclass)(*env)->NewGlobalRef(env, cls);
-        m_log     = (*env)->GetStaticMethodID(env, cls, "onLog", "(Ljava/lang/String;)V");
         m_display = (*env)->GetStaticMethodID(env, cls, "onDisplay", "(IILjava/lang/String;)V");
         m_started = (*env)->GetStaticMethodID(env, cls, "onStarted", "()V");
         m_ended   = (*env)->GetStaticMethodID(env, cls, "onEnded", "()V");
@@ -141,7 +131,7 @@ JNIEXPORT jlong JNICALL NE(nativeCreate)(JNIEnv *env, jclass cls, jstring jdev, 
     if (model) (*env)->ReleaseStringUTFChars(env, jmodel, model);
 
     cp_callbacks cb; memset(&cb, 0, sizeof cb);
-    cb.on_log = cb_log; cb.on_display = cb_display;
+    cb.on_log = NULL; cb.on_display = cb_display;
     cb.on_session_started = cb_started; cb.on_session_ended = cb_ended; cb.on_command = cb_command;
     return (jlong)(intptr_t)cp_engine_create(&cfg, &cb);
 }
@@ -243,10 +233,6 @@ JNIEXPORT void JNICALL NE(nativeNotifyIapReady)(JNIEnv *env, jclass cls, jlong h
 JNIEXPORT void JNICALL NE(nativeShutdown)(JNIEnv *env, jclass cls, jlong h) {
     (void)env; (void)cls;
     cp_engine *e = (cp_engine *)(intptr_t)h; if (e) cp_engine_shutdown(e);
-}
-
-JNIEXPORT void JNICALL NE(nativeSetLog)(JNIEnv *env, jclass cls, jboolean on) {
-    (void)env; (void)cls; g_log = on ? 1 : 0;
 }
 
 JNIEXPORT void JNICALL NE(nativeDestroy)(JNIEnv *env, jclass cls, jlong h) {

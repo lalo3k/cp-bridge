@@ -7,6 +7,6 @@ object CarInfo {
     fun setManufacturer(m: String) {
         if (m.isEmpty() || m == manufacturer) return
         manufacturer = m
-        LogBus.log("car: manufacturer '$m'")
+        Unit
     }
 }

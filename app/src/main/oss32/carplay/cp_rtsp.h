@@ -46,7 +46,7 @@ int      cp_rtsp_dead(cp_rtsp *);
 typedef void (*cp_rtsp_request_cb)(void *ctx, const char *head, const uint8_t *body, size_t n);
 void     cp_rtsp_set_request_handler(cp_rtsp *, cp_rtsp_request_cb cb, void *ctx);
 
-// Where the connection's diagnostic lines go (one line, no newline). Unset: stderr.
+// Optional callback for connection status lines (one line, no newline).
 typedef void (*cp_rtsp_log_cb)(void *ctx, const char *line);
 void     cp_rtsp_set_logger(cp_rtsp *, cp_rtsp_log_cb cb, void *ctx);
 
