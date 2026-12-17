@@ -1370,11 +1370,10 @@ int cp_engine_release_audio(cp_engine *e) {
 int cp_engine_take_audio(cp_engine *e) {
     if (!e || !e->ctrl) return -1;
     pthread_mutex_lock(&e->audio_mx);
-    int was = e->car_audio;
     e->car_audio = 0; e->audio_failed = 0;
     pthread_mutex_unlock(&e->audio_mx);
     e->mode_audio_ent = 1;
-    englog(e, "claiming main audio (%s) — media stream restarts with the next audio", was ? "from the car" : "already ours");
+    englog(e, "claiming main audio — media stream restarts with the next audio");
     return 0;
 }
 

@@ -46,6 +46,7 @@ class ProbeService : Service() {
         const val EXTRA_WIFI_SSID = "wifi_ssid"
         const val EXTRA_WIFI_PASS = "wifi_pass"
         const val EXTRA_UUID = "uuid"
+        const val DEFAULT_UUID = "00000000-deca-fade-deca-deafdecacafe"
         const val EXTRA_NAME = "name"
         const val EXTRA_INSECURE = "insecure"
         const val EXTRA_REPLY_DETECT = "reply_detect"
@@ -649,7 +650,6 @@ class ProbeService : Service() {
     }
 
     private fun readLoop(socket: BluetoothSocket, role: String, reply: Boolean, replyLink: Boolean, drive: Boolean) {
-        val peer = describe(socket.remoteDevice)
         val buf = ByteArray(4096)
         val iap2 = Iap2Stream()
         val output = socket.outputStream
@@ -665,10 +665,6 @@ class ProbeService : Service() {
                     output.write(data)
                     output.flush()
                 }
-                val lines = ArrayList<String>()
-                lines.add("TX ${data.size} bytes to $peer [$role] ($label)")
-                HexDump.lines(data, data.size).forEach { lines.add("TX $it") }
-                Unit
             } catch (e: Exception) {
                 Unit
             }
@@ -700,29 +696,11 @@ class ProbeService : Service() {
                     break
                 }
                 if (n == 0) continue
-                val lines = ArrayList<String>()
-                lines.add("RX $n bytes from $peer [$role] (stream offset $total)")
-                HexDump.lines(buf, n, total).forEach { lines.add("RX $it") }
-                Unit
                 total += n
 
                 if (engine != null) {
                     // The engine parses, logs, acks and drives the control session.
                     engine.onReceived(buf, n)
-                } else {
-                    // Logging-only: annotate link packets without answering them.
-                    val items = iap2.parse(buf, n)
-                    val annotated = ArrayList<String>()
-                    for (item in items) {
-                        item.note?.let { annotated.add(it) }
-                        item.packet?.let { p ->
-                            annotated.add("iAP2 link packet: ${p.describe}")
-                            if (p.isSyn && p.hasPayload) {
-                                annotated.add("SYN payload: " + p.payload.joinToString(" ") { "%02x".format(it.toInt() and 0xff) })
-                            }
-                        }
-                    }
-                    if (annotated.isNotEmpty()) Unit
                 }
 
                 repeat(iap2.countDetects(buf, n)) {

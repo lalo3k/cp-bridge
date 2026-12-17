@@ -37,12 +37,6 @@ android {
         }
     }
 
-    packaging {
-        jniLibs {
-            keepDebugSymbols += "**/*.so"
-        }
-    }
-
     // One app, "CarPlay bridge W" (flavor boxw, id ...carplayprobe.w): our own CarPlay engine (oss32/carplay) and
     // our own Android Auto head unit (aa/). No box library is shipped any more; the box's files are kept,
     // unpackaged, in box-libs/.
@@ -114,7 +108,8 @@ fun registerOss64(variant: String, harden: Boolean): org.gradle.api.tasks.TaskPr
         commandLine(cmakeBin.resolve("cmake").path, "-S", file("src/main/oss32").path, "-B", cmakeDir.path, "-G", "Ninja",
             "-DCMAKE_MAKE_PROGRAM=${cmakeBin.resolve("ninja").path}",
             "-DCMAKE_TOOLCHAIN_FILE=${ndkDir.resolve("build/cmake/android.toolchain.cmake").path}",
-            "-DANDROID_ABI=arm64-v8a", "-DANDROID_PLATFORM=android-31", "-DCMAKE_BUILD_TYPE=Release",
+            "-DANDROID_ABI=arm64-v8a", "-DANDROID_PLATFORM=android-31",
+            "-DCMAKE_BUILD_TYPE=${if (harden) "Release" else "Debug"}",
             "-DCP_HARDEN=${if (harden) "ON" else "OFF"}",
             "-DCMAKE_LIBRARY_OUTPUT_DIRECTORY=${outDir.path}")
     }

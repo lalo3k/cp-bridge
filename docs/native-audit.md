@@ -12,7 +12,7 @@
 
 - The Kotlin application logger and its session/HID file and Logcat logging have been removed.
 - Native `on_log` JNI callbacks and `nativeSetLog` have been removed.
-- Native engine status callbacks are compiled out for all app builds by `CP_RELEASE`.
+- Release native engine status callbacks are compiled out by `CP_RELEASE`; debug builds may keep development callbacks without adding them to release artifacts.
 - The RTSP logger no longer writes to stderr when no callback is configured.
 - `cp_desk.c` is an excluded host development executable and is not packaged into the Android APK.
 
@@ -46,7 +46,9 @@
 - Removed the obsolete diagnostic URI provider and `file_paths.xml`.
 - Removed DebugActivity log view, clear/share controls, H264 dumps, and ELD binary test.
 - Removed the JNI native-log callback and native log toggle.
-- Added `CP_RELEASE` to the native target for all app builds and removed the RTSP stderr fallback.
+- Added release-only `CP_RELEASE` to the hardened native target and removed the RTSP stderr fallback.
+- Moved `DebugActivity` into `src/debug`; release manifests and DEX/source sets do not contain it.
+- Removed packet/hex dump formatting and the disabled `if (false && ...)` diagnostic branches.
 - Updated README documentation.
 
 ## Remaining native logging and why it is necessary

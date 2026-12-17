@@ -164,7 +164,6 @@ class AapHeadUnit(
         private val audio = HashMap<Int, Worker>()
         private val micEvents = Worker("aap-mic", 16)
         private var bad = 0
-        private var inputsLogged = 0
 
         fun run() {
             s.soTimeout = SILENT_MS.toInt()   // until TLS is up (then the pinger watches for silence)
@@ -399,7 +398,6 @@ class AapHeadUnit(
         fun input(build: ProtoWriter.() -> Unit) {
             if (!encrypted || !alive) return
             val m = ProtoWriter().int(1, System.currentTimeMillis() * 1000).apply(build)
-            if (false && inputsLogged++ < 20) Unit
             send(CH_INPUT, INPUT_REPORT, m)
         }
 

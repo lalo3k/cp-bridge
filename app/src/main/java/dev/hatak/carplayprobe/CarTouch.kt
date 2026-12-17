@@ -31,7 +31,6 @@ object CarTouch {
     }
 
     private val devices = ConcurrentHashMap<String, Device>()
-    private var reportCount = 0
     private var wasDown = false
 
     /** Native: the car's voice (push-to-talk) button -> the phone's assistant (Google Assistant). */
@@ -152,11 +151,6 @@ object CarTouch {
         }
         val dev = Device(uuid, name, fields, usesIds)
         devices[uuid] = dev
-        val lines = ArrayList<String>()
-        lines.add("$TAG: HID device '$name' uuid=$uuid display=$displayUuid desc=${descriptor.size}B pointer=${dev.isPointer} reportIds=$usesIds")
-        HexDump.lines(descriptor, descriptor.size).forEach { lines.add("$TAG:   desc $it") }
-        fields.take(24).forEach { lines.add("$TAG:   field $it") }
-        Unit
     }
 
     // gap — compare with the engine's own "lag: ... touch" line to see whether bursts come from the car or us.
@@ -176,17 +170,11 @@ object CarTouch {
     @JvmStatic
     fun onHidReport(uuid: String, report: ByteArray) {
         touchStats()
-        reportCount++
         val known = devices[uuid]
         Unit
         if (known != null && !known.isPointer) { onButtons(known, report); return }   // media keys, phone keys, ...
         val dev = known ?: devices.values.firstOrNull { it.isPointer }
         val decoded = if (dev != null && dev.isPointer) decode(dev, report) else fallbackDecode(report)
-        val transition = decoded != null && decoded.first != wasDown
-        if (false && (reportCount <= 30 || reportCount % 50 == 0 || transition)) {
-            val hex = report.joinToString(" ") { "%02x".format(it.toInt() and 0xff) }
-            Unit
-        }
         decoded ?: return
         val (down, nx, ny) = decoded
         val action = when {

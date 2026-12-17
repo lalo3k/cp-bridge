@@ -57,8 +57,7 @@ import kotlinx.coroutines.delay
 
 /**
  * Simple main screen: one Start/Stop action and the car-content switch (Mirror / Android Auto). All
- * Bluetooth/iAP2 knobs are fixed to the configuration that works. Logs still go to the session file
- * (files/logs); [DebugActivity] stays for the adb desk hooks only (no button leads to it).
+ * Bluetooth/iAP2 knobs are fixed to the configuration that works.
  */
 class MainActivity : ComponentActivity() {
 
@@ -284,7 +283,7 @@ class MainActivity : ComponentActivity() {
         try {
             ContextCompat.startForegroundService(this, Intent(this, ProbeService::class.java)
                 .setAction(ProbeService.ACTION_START_SERVER)
-                .putExtra(ProbeService.EXTRA_UUID, DebugActivity.DEFAULT_UUID)
+                .putExtra(ProbeService.EXTRA_UUID, ProbeService.DEFAULT_UUID)
                 .putExtra(ProbeService.EXTRA_NAME, "Wireless iAP")
                 .putExtra(ProbeService.EXTRA_INSECURE, true)
                 .putExtra(ProbeService.EXTRA_REPLY_DETECT, true)

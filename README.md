@@ -151,6 +151,20 @@ After this, the car reconnects by itself next time — you just press **Start**.
 
 ## Android Auto setup (certificate)
 
+### Why the certificate is not generated locally
+
+The head unit acts as the TLS client and presents its certificate chain to the phone. The in-repository TLS
+test configures a stand-in phone to require a client certificate and trust only the test head-unit certificate;
+it also verifies that an untrusted certificate is rejected. The app's TLS implementation and setup UI identify
+the required Android Auto identity as Google-signed. A locally generated key cannot produce that signature
+without the signing authority's private key, so a self-signed identity cannot be assumed compatible or safely
+substituted.
+
+This is repository evidence, not a claim that the real Android Auto server was tested here. The exact accepted
+algorithms, key sizes and extensions, chain policy, and any device-specific identity binding still require a
+handshake against Android Auto. Until that is verified, keep using an externally issued certificate through
+the existing token or PEM import; the app must not silently substitute a locally generated certificate.
+
 Android Auto will only talk to a head unit that presents a **head‑unit certificate**. The app doesn't ship
 one; you paste a small **token** that carries it, once:
 

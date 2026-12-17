@@ -1,9 +1,9 @@
 cmake_minimum_required(VERSION 3.22)
 project(oss32 C CXX)
 
-# Harden the release library (set by the release Gradle build): strip symbols, drop the log/giveaway
-# strings (CP_RELEASE), map away source paths, and — when the O-MVLL plugin is available (env OMVLL_PLUGIN)
-# — obfuscate control flow + encrypt strings. Debug builds leave this OFF so symbols/logs stay for us.
+# Harden the release library: strip symbols, compile out native diagnostics, map away source paths,
+# and — when the O-MVLL plugin is available (env OMVLL_PLUGIN) — obfuscate control flow and strings.
+# Debug builds leave hardening off and may retain development diagnostics.
 option(CP_HARDEN "Harden the engine for release" OFF)
 
 # Our CarPlay engine as ONE 64-bit library for the app (libcarplay_engine64.so), fdk-aac linked in statically.
@@ -52,11 +52,11 @@ if(CP_ENGINE_SRC)
         carplay/third_party/monocypher/monocypher-ed25519.c
         ${CP_LTM_SRC})
     target_include_directories(carplay_engine PRIVATE carplay ${FDK_INCLUDES})
-    target_compile_options(carplay_engine PRIVATE -O2 -Wall -Wno-unused-result -fvisibility=hidden -DCP_RELEASE)
+    target_compile_options(carplay_engine PRIVATE -O2 -Wall -Wno-unused-result -fvisibility=hidden)
     if(CP_HARDEN)
+        target_compile_options(carplay_engine PRIVATE -DCP_RELEASE)
         # Tier 1: drop the giveaway log strings, map away source paths, gc unused code, strip the result.
         target_compile_options(carplay_engine PRIVATE
-            -DCP_RELEASE
             -ffunction-sections -fdata-sections
             -ffile-prefix-map=${CMAKE_CURRENT_SOURCE_DIR}=cp
             -fvisibility-inlines-hidden)
@@ -74,7 +74,6 @@ if(CP_ENGINE_SRC)
             message(STATUS "CP_HARDEN: Tier 1 only (O-MVLL plugin not provided via OMVLL_PLUGIN)")
         endif()
     endif()
-    find_library(log-lib log)
-    target_link_libraries(carplay_engine AAC ${log-lib})   # the fdk-aac target built above
+    target_link_libraries(carplay_engine AAC)   # the fdk-aac target built above
     set_target_properties(carplay_engine PROPERTIES OUTPUT_NAME "carplay_engine64")
 endif()

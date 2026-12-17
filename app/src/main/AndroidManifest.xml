@@ -59,7 +59,7 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.CarPlayProbe">
 
-        <!-- Simple main screen (Compose): Start/Stop + content mode + optional logs. -->
+        <!-- Simple main screen (Compose): Start/Stop + content mode. -->
         <activity
             android:name=".MainActivity"
             android:exported="true"
@@ -69,13 +69,6 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
-
-        <!-- Development/ADB desk hooks. -->
-        <activity
-            android:name=".DebugActivity"
-            android:exported="true"
-            android:launchMode="singleTop"
-            android:windowSoftInputMode="adjustResize" />
 
         <service
             android:name=".ProbeService"
