@@ -12,6 +12,10 @@
 *.apk
 *.aab
 *.log
+*.jks
+*.keystore
+carplay-release.properties
+key.properties
 
 # Android Auto head-unit certificate/key (user-supplied, never in git)
 *.pem

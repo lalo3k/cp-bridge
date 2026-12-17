@@ -60,14 +60,12 @@ android {
         getByName("release").jniLibs.setSrcDirs(listOf(layout.buildDirectory.dir("oss64/jni-release")))
     }
 
-    // Release signing: a real key kept OUTSIDE the repo (~/.config/carplay-bridge/carplay-release.properties,
-    // generated once — BACK IT UP). If that file is absent (clean checkout, CI, another machine), fall back to
-    // the debug key so the project still builds.
+    // Release signing is kept outside the repository. Never fall back to the debug key.
     signingConfigs {
         val releaseProps = file("${System.getProperty("user.home")}/.config/carplay-bridge/carplay-release.properties")
-        if (releaseProps.exists()) {
-            val p = Properties().apply { releaseProps.inputStream().use { load(it) } }
-            create("release") {
+        create("release") {
+            if (releaseProps.exists()) {
+                val p = Properties().apply { releaseProps.inputStream().use { load(it) } }
                 storeFile = file(p.getProperty("storeFile"))
                 storePassword = p.getProperty("storePassword")
                 keyAlias = p.getProperty("keyAlias")
@@ -78,7 +76,7 @@ android {
     buildTypes {
         release {
             isMinifyEnabled = false
-            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName("release")
         }
     }
 
@@ -147,9 +145,6 @@ dependencies {
     implementation("androidx.compose.foundation:foundation")
     implementation("androidx.compose.material3:material3")
     implementation("androidx.activity:activity-compose:1.13.0")
-
-    // In-app updater: a daily background check for a newer GitHub release.
-    implementation("androidx.work:work-runtime-ktx:2.9.1")
 
     testImplementation("junit:junit:4.13.2")
 }

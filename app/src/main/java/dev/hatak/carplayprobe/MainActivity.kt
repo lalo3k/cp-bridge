@@ -132,21 +132,12 @@ class MainActivity : ComponentActivity() {
         AaCert.init(applicationContext)
         AppRestart.appContext = applicationContext
         if (!CarStatus.serverRunning) PhoneVolume.restore(applicationContext)   // after a crash mid-session
-        MirrorTouchService.ensureEnabled(applicationContext)   // Samsung turns it off on force-stop/update
-        UpdateWorker.schedule(applicationContext)   // daily background check for a newer GitHub release (C)
         enableEdgeToEdge()
         val missing = PERMISSIONS.filter { ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED }
         if (missing.isNotEmpty()) permissionLauncher.launch(missing.toTypedArray())
         // Debug builds: `--es fakestatus "<status text>"` shows that connection status (UI check, no car).
         if (BuildConfig.DEBUG) intent?.getStringExtra("fakestatus")?.let {
             CarStatus.serverRunning = it != "Stopped"; CarStatus.set(it)
-        }
-        // Debug builds: `--ez updatetest true` forces the updater to treat the latest GitHub release as newer
-        // (to exercise banner + notification even when installed == latest); add `--ez updatego true` to also
-        // download and launch the installer. For on-device verification only.
-        if (BuildConfig.DEBUG) intent?.let { i ->
-            if (i.getBooleanExtra("updatetest", false))
-                UpdateState.debugRun(applicationContext, install = i.getBooleanExtra("updatego", false))
         }
         setContent {
             val dark = isSystemInDarkTheme()
@@ -408,8 +399,6 @@ private fun MainScreen(
     // Setup cards: the only part that scrolls (landscape is short).
     val controls: @Composable (Modifier) -> Unit = { modifier ->
         Column(modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            // Prominent at the top the moment a check finds a newer release (renders nothing otherwise).
-            UpdateTopBanner()
             BtAddressCard(enabled = !running)
             PairCarCard(running, registeredEarly, onPairNewCar)
             AutoStartCard(enabled = !running, onEnable = onEnableAutoStart, onDisable = onDisableAutoStart)
@@ -428,9 +417,6 @@ private fun MainScreen(
             NowPlayingCard(nowPlayingAccess)
             CarCallsCard(callsAllowed) { callsAllowed = PhoneStatus.callsAllowed(ctx) }
             CarGpsCard(enabled = !running, mockApp = mockLocationApp)
-
-            // In-app updater: checks the public GitHub release and installs a newer (release-signed) APK.
-            UpdateCard()
 
             // Logs: enable session logging (on by default in debug) and email it to support. Shown on every
             // build so a release user can turn logs on when asked, reproduce, and send — no special build.

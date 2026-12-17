@@ -58,30 +58,6 @@ class MirrorTouchService : AccessibilityService() {
             }
         }
 
-        /**
-         * Samsung turns accessibility services off when an app is force-stopped or updated. With
-         * WRITE_SECURE_SETTINGS granted once over adb (no root):
-         *   adb shell pm grant dev.hatak.carplayprobe android.permission.WRITE_SECURE_SETTINGS
-         * the app switches its own touch service back on. Returns true if it is (now) enabled.
-         */
-        fun ensureEnabled(ctx: Context): Boolean {
-            if (isEnabled(ctx)) return true
-            if (ctx.checkSelfPermission(android.Manifest.permission.WRITE_SECURE_SETTINGS) !=
-                android.content.pm.PackageManager.PERMISSION_GRANTED) return false
-            return try {
-                val me = android.content.ComponentName(ctx, MirrorTouchService::class.java).flattenToString()
-                val cur = Settings.Secure.getString(ctx.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)
-                    ?.takeIf { it.isNotBlank() }
-                Settings.Secure.putString(ctx.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
-                    if (cur == null) me else "$cur:$me")
-                Settings.Secure.putInt(ctx.contentResolver, Settings.Secure.ACCESSIBILITY_ENABLED, 1)
-                LogBus.log("mirror-touch: touch service was off — switched it back on")
-                isEnabled(ctx)
-            } catch (e: Throwable) {
-                LogBus.log("mirror-touch: couldn't re-enable touch service: $e"); false
-            }
-        }
-
         fun isEnabled(ctx: Context): Boolean {
             val on = Settings.Secure.getString(ctx.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES) ?: return false
             return on.contains("${ctx.packageName}/") && on.contains("MirrorTouchService")

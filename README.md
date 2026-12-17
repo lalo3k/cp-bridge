@@ -58,7 +58,7 @@ happy to help you get set up.
   CarPlay → Playing), and **Start / Stop**.
 - **Cards** — **Auto‑start**, the **Android Auto certificate** card (shows *Installed* once you've applied a
   token), and the **Phone panel** toggle.
-- **Status** — **Updates** and **Logs** (diagnostics for support).
+- **Status** — connection details and **Logs** (diagnostics for support).
 
 ---
 
@@ -284,9 +284,14 @@ You need the **Android SDK** (point `local.properties` at it, or set `ANDROID_HO
 the same way.
 
 For a **release** build (`./gradlew assembleBoxwRelease`), signing is read from
-`~/.config/carplay-bridge/carplay-release.properties` if present; without it, the build falls back to the
-debug signing key. Note that Android only updates an installed app in place when the new APK is signed with
-the same key.
+`~/.config/carplay-bridge/carplay-release.properties`. The file must contain `storeFile`, `storePassword`,
+`keyAlias`, and `keyPassword`; without a valid release key, the build fails rather than using a debug key.
+Keep the properties file and keystore private and back both up securely in separate, access-controlled
+locations. Reuse the same key for future releases: Android only updates an installed app in place when its
+signing identity matches.
+
+The touch accessibility service must be enabled by the user in Android settings. If the system disables it,
+enable it again there.
 
 ---
 
@@ -306,6 +311,22 @@ apps, a tiny, now‑abandoned set that today's phones mostly dropped. CP Bridge 
 - No account, no sign‑in, no tracking. The app talks to your car and — for Android Auto — to the Android
   Auto app over the phone's own internal network.
 - **Root is not required.**
+
+### Permissions and special access
+
+- **Bluetooth connect, scan and advertise**: discover, pair with and communicate with the car.
+- **Internet, Wi-Fi state and network changes**: join the car's Wi-Fi and carry CarPlay and Android Auto traffic.
+- **Microphone**: capture audio for the car and voice features.
+- **Notifications and foreground services** (connected device and media projection): show and maintain the
+  running connection and screen-sharing session.
+- **Companion-device background, presence and foreground-service access**: reconnect when an associated car
+  appears; battery-optimization exemption and wake lock help keep the session running.
+- **Phone state, call log, contacts and answer phone calls**: optionally show call information and handle
+  call controls on the car.
+- **Mock location**: optionally forward the car's GPS to phone apps after the user selects this app as the
+  mock-location provider.
+- **Accessibility service**: forward car touches as gestures after the user enables it in system settings.
+- **Notification listener access**: optionally read active media sessions for Now Playing information.
 
 ---
 

@@ -33,11 +33,6 @@
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
-    <!-- Granted once over adb (pm grant): lets the app re-enable its touch service. -->
-    <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" tools:ignore="ProtectedPermissions" />
-    <!-- In-app updater: download a newer APK from the GitHub release and hand it to the system installer
-         (the user grants "Install unknown apps" for this app once; the OS still enforces the signing key). -->
-    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- Calls on the car (opt-in, asked from its card): call state, signal and carrier (phone state), the
          caller's number (call log) and name (contacts), answering / ending from the car's buttons. -->
     <uses-permission android:name="android.permission.READ_PHONE_STATE" />
@@ -123,11 +118,6 @@
                 <action android:name="android.service.notification.NotificationListenerService" />
             </intent-filter>
         </service>
-
-        <!-- Receives PackageInstaller session status for the in-app updater (launches the confirm dialog). -->
-        <receiver
-            android:name=".InstallResultReceiver"
-            android:exported="false" />
 
         <provider
             android:name="androidx.core.content.FileProvider"
